@@ -11,19 +11,19 @@ function lettersOf(s) { return (s.toLowerCase().match(/[a-z]/g) || []); }
 /* 판 종류 — 4학년과 6학년은 구성이 달라요 */
 var DEF = {
   4: [
-    { name: '보고 쏘기', mode: 'copy', n: 9, dec: 3, T: 36, bomb: 5.0, hearts: 5, tip: '보이는 철자를 차례로 쏴요' },
-    { name: '듣고 쏘기', mode: 'listen', n: 10, dec: 4, T: 33, bomb: 5.0, hearts: 5, tip: '듣고 철자를 차례로 쏴요' },
-    { name: '빈칸 쏘기', mode: 'blank', n: 10, dec: 5, T: 28, bomb: 4.6, hearts: 5, tip: '빈칸 글자만 쏴요' },
+    { name: '보고 쏘기', mode: 'copy', n: 9, dec: 5, T: 27, bomb: 4.2, hearts: 4, tip: '보이는 철자를 차례로 쏴요' },
+    { name: '듣고 쏘기', mode: 'listen', n: 10, dec: 5, T: 30, bomb: 4.7, hearts: 5, tip: '듣고 철자를 차례로 쏴요' },
+    { name: '빈칸 쏘기', mode: 'blank', n: 10, dec: 7, T: 23, bomb: 4.0, hearts: 4, tip: '빈칸 글자만 쏴요' },
     { name: '문장 쏘기', mode: 'chips', n: 8, dec: 2, T: 36, bomb: 5.0, hearts: 5, tip: '낱말을 문장 순서로 쏴요' },
     { name: '대장 우주선', mode: 'boss', n: 9, dec: 5, T: 30, bomb: 4.3, hearts: 5, boss: true, tip: '철자를 완성해 대장선을 부숴요' },
     { name: '섞어 도전', mode: 'mix', n: 11, dec: 5, T: 27, bomb: 4.4, hearts: 5, tip: '여러 단원이 섞여 와요' }
   ],
   6: [
-    { name: '듣고 쏘기', mode: 'listen', n: 9, dec: 4, T: 32, bomb: 5.4, hearts: 5, tip: '듣고 철자를 차례로 쏴요' },
+    { name: '듣고 쏘기', mode: 'listen', n: 9, dec: 3, T: 33, bomb: 5.8, hearts: 5, tip: '듣고 철자를 차례로 쏴요' },
     { name: '문장 빈칸', mode: 'sent', n: 9, dec: 5, T: 30, bomb: 4.7, hearts: 5, tip: '문장의 빈칸 낱말을 쏴요' },
     { name: '문장 쏘기', mode: 'chips', n: 8, dec: 3, T: 36, bomb: 4.6, hearts: 5, tip: '들은 문장을 순서대로 쏴요' },
     { name: '묻고 답하기', mode: 'qa', n: 7, dec: 3, T: 36, bomb: 4.6, hearts: 5, tip: '알맞은 대답을 순서대로 쏴요' },
-    { name: '대장 우주선', mode: 'boss', n: 9, dec: 4, T: 33, bomb: 5.0, hearts: 5, boss: true, tip: '맞힐 때마다 대장선이 부서져요' },
+    { name: '대장 우주선', mode: 'boss', n: 9, dec: 4, T: 34, bomb: 5.4, hearts: 6, boss: true, tip: '맞힐 때마다 대장선이 부서져요' },
     { name: '섞어 도전', mode: 'mix', n: 10, dec: 4, T: 30, bomb: 4.7, hearts: 5, tip: '여러 단원이 섞여 와요' }
   ]
 };
@@ -47,6 +47,28 @@ var PROPER = {};
     });
   });
 })();
+var KNOWN_S = {}, KNOWN_W = {}; // 오답 조각·글자로 다른 정답이 만들어지는지 보려고
+['g4', 'g6'].forEach(function (g) { C[g].forEach(function (u) {
+  u.sentences.forEach(function (x) { KNOWN_S[normS(x.en)] = 1; });
+  u.qa.forEach(function (x) { KNOWN_S[normS(x.a)] = 1; KNOWN_S[normS(x.q)] = 1; });
+  u.words.forEach(function (w) { (KNOWN_W[w.en.toLowerCase()] = KNOWN_W[w.en.toLowerCase()] || []).push(w.ko); });
+}); });
+function normS(t) { return t.toLowerCase().replace(/[^a-z0-9' ]/g, '').replace(/\s+/g, ' ').trim(); }
+function koSame(a, b) { var A = a.split(/,\s*/), B = b.split(/,\s*/); return A.some(function (x) { return B.indexOf(x) >= 0; }); }
+/* 오답 조각 c 를 어느 자리에 넣어도 이미 있는 다른 문장이 되면 true */
+function chipMakesOther(chips, c) {
+  for (var i = 0; i < chips.length; i++) { var t = chips.slice(); t[i] = c; if (KNOWN_S[normS(t.join(' '))]) return true; }
+  return false;
+}
+/* 오답 글자 x 를 쏠 글자 자리에 넣었을 때 같은 뜻의 다른 낱말이 되면 true */
+function letterMakesOther(slots, x, ko) {
+  for (var i = 0; i < slots.length; i++) {
+    if (slots[i].pre) continue;
+    var w = slots.map(function (s, j) { return j === i ? x : s.c; }).join('').toLowerCase();
+    if (KNOWN_W[w] && KNOWN_W[w].some(function (k) { return koSame(k, ko); })) return true;
+  }
+  return false;
+}
 function chipText(tok, i) {
   var w = tok.replace(/[.,?!"]/g, '');
   if (i === 0 && !PROPER[w] && !/^I('|$)/.test(w)) w = w.charAt(0).toLowerCase() + w.slice(1);
@@ -80,7 +102,7 @@ function spellTarget(w, R, opt) {
   cand = shuffle(cand, R);
   'abcdefghijklmnopqrstuvwxyz'.split('').forEach(function (x) { if (R() < 0.5) cand.push(x); });
   shuffle('abcdefghijklmnopqrstuvwxyz'.split(''), R).forEach(function (x) { cand.push(x); });
-  cand.forEach(function (x) { if (dec.length < opt.dec && !inWord[x] && dec.indexOf(x) < 0) dec.push(x); });
+  cand.forEach(function (x) { if (dec.length < opt.dec && !inWord[x] && dec.indexOf(x) < 0 && !letterMakesOther(slots, x, w.ko)) dec.push(x); });
   return { kind: 'spell', key: 'w:' + word, word: word, ko: w.ko, emoji: w.emoji || '', say: opt.say || word, slots: slots, seq: seq, dec: dec,
     show: opt.show || '', sentence: opt.sentence || '', sentKo: opt.sentKo || '', full: opt.full || word };
 }
@@ -91,7 +113,7 @@ function chipTarget(text, ko, key, R, opt, pool, ban) {
   chips.forEach(function (c) { low[c.toLowerCase()] = 1; });
   (ban || []).forEach(function (b) { chipsOf(b).forEach(function (c) { low[c.toLowerCase()] = 1; }); });
   var dec = [];
-  shuffle(pool, R).forEach(function (c) { if (dec.length < opt.dec && !low[c.toLowerCase()] && dec.indexOf(c) < 0 && c.length > 1) dec.push(c); });
+  shuffle(pool, R).forEach(function (c) { if (dec.length < opt.dec && !low[c.toLowerCase()] && dec.indexOf(c) < 0 && c.length > 1 && !chipMakesOther(chips, c)) dec.push(c); });
   return { kind: 'chips', key: key, full: text, ko: ko, say: opt.say || text, q: opt.q || '', qko: opt.qko || '', seq: chips, dec: dec };
 }
 function chipPool(us) {
@@ -204,5 +226,5 @@ function keys(g, uN) {
 }
 function total(g, u) { return keys(g, u).length; }
 
-root.QG = { DEF: DEF, build: build, keys: keys, total: total, unit: unit, rng: rng, shuffle: shuffle, chipsOf: chipsOf, lettersOf: lettersOf, units: function (g) { return C['g' + g]; } };
+root.QG = { chipMakesOther: chipMakesOther, letterMakesOther: letterMakesOther, DEF: DEF, build: build, keys: keys, total: total, unit: unit, rng: rng, shuffle: shuffle, chipsOf: chipsOf, lettersOf: lettersOf, units: function (g) { return C['g' + g]; } };
 })(typeof window !== 'undefined' ? window : globalThis);

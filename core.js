@@ -39,7 +39,8 @@ function spawnForm(S) {
   S.enemies = items.map(function (ch, i) {
     var row = Math.floor(i / L.cols), inRow = Math.min(L.cols, items.length - row * L.cols), col = i % L.cols;
     var w = t.kind === 'spell' ? 50 : Math.min(L.cw - 10, Math.max(70, ch.length * 15 + 34));
-    return { id: S.nid++, ch: ch, col: col + (L.cols - inRow) / 2, row: row, x: W / 2, y: -100, w: w, h: t.kind === 'spell' ? 46 : 40, alive: true, flash: 0, ph: S.R() * 6.28, kind: i % 4 };
+    // 낱말 조각은 모두 소문자로 보여요(I·고유명사 대문자가 첫 낱말을 알려 주지 않게). 칸에 들어가면 원래 표기로.
+    return { id: S.nid++, ch: t.kind === 'spell' ? ch : ch.toLowerCase(), col: col + (L.cols - inRow) / 2, row: row, x: W / 2, y: -100, w: w, h: t.kind === 'spell' ? 46 : 40, alive: true, flash: 0, ph: S.R() * 6.28, kind: i % 4 };
   });
   var top = S.boss ? BOSS_START : START_Y;
   var span = DANGER - (top + (L.rows - 1) * L.rh + 24);
@@ -73,7 +74,7 @@ function nextTarget(S) {
 }
 // pend: 이미 날아가는 맞는 총알까지 센 '다음에 쏠 차례'. 쏘는 순간 판정해서 빨리 연달아 쏴도 순서가 꼬이지 않아요.
 function needNow(S) { return S.cur ? S.cur.seq[S.pend] : null; }
-function matches(S, e) { var n = needNow(S); return n != null && !e.res && e.ch === n; }
+function matches(S, e) { var n = needNow(S); return n != null && !e.res && e.ch === n.toLowerCase(); }
 
 /* ---------- 맞힘·틀림 ---------- */
 function loseHeart(S, why) {
@@ -124,7 +125,7 @@ function completeTarget(S, e) {
 function finish(S, win) {
   if (S.over) return;
   S.over = true; S.win = win;
-  S.stars = !win ? 0 : (S.lost === 0 && S.wrongs <= 2 ? 3 : (S.lost <= Math.floor(S.maxH / 2) ? 2 : 1));
+  S.stars = !win ? 0 : (S.lost === 0 && S.wrongs <= 1 ? 3 : (S.lost <= Math.floor(S.maxH / 2) ? 2 : 1));
   if (win) S.coins += S.stars * 5;
   emit(S, 'end', { win: win });
 }
@@ -281,9 +282,20 @@ function stepCaps(S, dt) {
 function botStep(S, dt) {
   var B = S.bot; if (B.kind === 'idle') return;
   var sh = S.ship;
-  if (B.kind === 'good') { // 잘하는 아이는 폭탄을 피해요
-    var dang = S.bombs.filter(function (b) { return b.y > SHIP_Y - 150 && Math.abs(b.x - sh.x) < 40; })[0];
-    if (dang && S.inv <= 0) { sh.aim = null; sh.goal = sh.x + (dang.x > sh.x ? -90 : 90); B.wait = 0.25; return; }
+  // 폭탄 피하기: 사람처럼 0.15~0.45초 늦게 알아채요. 보통 학생은 4번 중 3번만 피하려 해요.
+  S.bombs.forEach(function (b) {
+    if (b.seen) return; b.seen = true;
+    var p = B.kind === 'good' ? 1 : B.kind === 'mid' ? 0.75 : 0;
+    if (S.R() < p) (B.react = B.react || []).push({ b: b, t: 0.15 + S.R() * 0.3 });
+  });
+  if (B.react && B.react.length) {
+    for (var i = B.react.length - 1; i >= 0; i--) {
+      var rx = B.react[i]; rx.t -= dt; if (rx.t > 0) continue;
+      B.react.splice(i, 1);
+      if (S.bombs.indexOf(rx.b) < 0) continue;
+      var land = rx.b.x + rx.b.vx * Math.max(0, (SHIP_Y - rx.b.y) / rx.b.vy);
+      if (Math.abs(land - sh.x) < 46 && S.inv <= 0) { sh.aim = null; var nx = sh.x + (land > sh.x ? -100 : 100); if (nx < 40 || nx > W - 40) nx = sh.x + (land > sh.x ? 100 : -100); sh.goal = nx; B.wait = Math.max(B.wait, 0.35); }
+    }
   }
   B.wait -= dt;
   if (B.wait > 0 || sh.aim != null || S.pause > 0 || !S.form || S.form.enter > 0) return;

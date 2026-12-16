@@ -219,7 +219,8 @@ function frame(cv, S, t, skin, dt) {
   var showHelp = S.help > 0 || (S.mist >= 2);
   if (S.charge) { var cx0 = null; if (S.charge.boss) cx0 = { x: W / 2 + Math.sin(S.t * 0.7) * 120, y: 80 }; else S.enemies.forEach(function (e) { if (e.id === S.charge.id && e.alive) cx0 = e; });
     if (cx0) { var ca = 0.35 + 0.35 * Math.sin(t * 30); c.fillStyle = 'rgba(255,60,40,' + ca.toFixed(2) + ')'; c.beginPath(); c.arc(cx0.x, cx0.y + 24, 12 + (0.55 - S.charge.t) * 20, 0, 6.28); c.fill(); } }
-  S.enemies.forEach(function (e) { if (e.flash > 0) e.flash -= dt * 2.5; if (e.alive) bug(c, e, g, t, showHelp && !e.res && e.ch === need && S.help > 0, kind); });
+  S.enemies.forEach(function (e) { if (e.flash > 0) e.flash -= dt * 2.5; if (e.alive) bug(c, e, g, t, showHelp && !e.res && need != null && e.ch === need.toLowerCase() && S.help > 0, kind); });
+  if (S.kbSel != null) S.enemies.forEach(function (e) { if (e.id === S.kbSel && e.alive) { var rw = kind === 'spell' ? 32 : e.w / 2 + 8; c.strokeStyle = '#fff'; c.lineWidth = 3; var k = 10; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { var px = e.x + q[0] * rw, py = e.y + q[1] * (kind === 'spell' ? 32 : e.h / 2 + 8); c.beginPath(); c.moveTo(px, py - q[1] * k); c.lineTo(px, py); c.lineTo(px - q[0] * k, py); c.stroke(); }); } });
   if (S.hurry && S.form && Math.sin(t * 12) > 0) { c.fillStyle = 'rgba(255,60,60,.07)'; c.fillRect(0, 0, W, S.DANGER); }
   // 총알
   S.shots.forEach(function (s) {
@@ -267,9 +268,11 @@ function titleBg(cv, g, skin, dt) {
   ground(c, cw, ch - 34, ch, g, t);
   var word = g === 4 ? 'abcdefgh' : 'spelling';
   for (var i = 0; i < word.length; i++) {
-    var x = cw * (0.08 + i * 0.12) + Math.sin(t * 0.6) * 20, y = ch * 0.09 + Math.sin(t * 2 + i) * 6;
-    if (i % 2) y += 40;
-    c.globalAlpha = 0.5; bug(c, { x: x, y: y, ch: word[i], kind: i % 4, ph: i, flash: 0 }, g, t, false, 'spell'); c.globalAlpha = 1;
+    // 제목과 겹치지 않게 좌우 가장자리에만
+    var side = i < 4 ? 0 : 1, k2 = i % 4;
+    var x = side ? cw - 48 : 48, y = ch * 0.3 + k2 * ch * 0.13 + Math.sin(t * 2 + i) * 6;
+    if (cw < 1200) { y = ch * 0.8 - (k2 % 2) * 40; x = side ? cw - 32 - k2 * 50 : 32 + k2 * 50; }
+    c.globalAlpha = 0.45; bug(c, { x: x, y: y, ch: word[i], kind: i % 4, ph: i, flash: 0 }, g, t, false, 'spell'); c.globalAlpha = 1;
   }
   ship(c, skin, cw / 2 + Math.sin(t * 0.8) * cw * 0.3, ch - 62, 1.3, Math.cos(t * 0.8) * 0.6, t);
 }

@@ -274,7 +274,7 @@ var cv = $('#cv'), drag = null;
 function pt(e) { var r = cv.getBoundingClientRect(); return AR.toWorld(e.clientX - r.left, e.clientY - r.top); }
 cv.addEventListener('pointerdown', function (e) {
   ac(); var S = G.S; if (!S || S.over || G.paused || AUTO) return;
-  e.preventDefault();
+  e.preventDefault(); S.kb = false;
   var p = pt(e), best = null, bd = 1e9;
   S.enemies.forEach(function (en) {
     if (!en.alive || en.res) return;
@@ -294,12 +294,20 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape') { pause(!G.paused); return; }
   if (G.paused || S.over || AUTO) return;
   ac();
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 1; S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); e.preventDefault(); }
-  else if (e.key === ' ') { SS.fire(S, null); e.preventDefault(); }
+  // 키보드: ←→ 로 배를 옮겨 겨누고(↑↓ 로 같은 줄의 앞·뒤 벌레 고르기) 스페이스로 쏴요. 글자 키 자동 조준은 없어요.
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { S.kb = true; keys[e.key] = 1; S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { S.kb = true; G.kbRow = (G.kbRow || 0) + (e.key === 'ArrowUp' ? 1 : -1); e.preventDefault(); }
+  else if (e.key === ' ') { S.kb = true; kbPick(S); if (S.kbSel != null) SS.fire(S, S.kbSel); else SS.fire(S, null); e.preventDefault(); }
   else if (e.key === 'Enter') { speak(S.cur && S.cur.say); }
-  else if (/^[a-zA-Z]$/.test(e.key) && S.cur && S.cur.kind === 'spell') { if (!SS.aimLetter(S, e.key.toLowerCase())) toast('그 글자는 없어요', 600); }
 });
 document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 0; if (G.S) G.S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); } });
+function kbPick(S) { // 배 바로 위 기둥의 벌레(아래부터). ↑↓ 로 고른 줄.
+  var col = S.enemies.filter(function (en) { return en.alive && !en.res && Math.abs(en.x - S.ship.x) < en.w / 2 + 6 && !(S.form && S.form.enter > 0.15); })
+    .sort(function (a, b) { return b.y - a.y; });
+  if (!col.length) { S.kbSel = null; G.kbRow = 0; return; }
+  G.kbRow = Math.max(0, Math.min(col.length - 1, G.kbRow || 0));
+  S.kbSel = col[G.kbRow].id;
+}
 function pause(on) { if (!G.S || G.S.over) return; G.paused = on; $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
 
 $('#say').onclick = function () { ac(); if (G.S && G.S.cur) speak(G.S.cur.say); };
@@ -335,6 +343,7 @@ function loop(now) {
   var dt = Math.min(0.05, (now - (G.last || now)) / 1000); G.last = now; G.t += dt;
   if (G.screen === 'game' && G.S) {
     var S = G.S;
+    if (S.kb && !S.over) kbPick(S); else S.kbSel = null;
     if (!G.paused && !S.over) { var n = FAST; for (var i = 0; i < n && !S.over; i++) SS.step(S, dt); handleEvents(); }
     else if (S.over) handleEvents();
     AR.frame(cv, S, G.t, skin(), G.paused ? 0 : dt);
