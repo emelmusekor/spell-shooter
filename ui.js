@@ -51,6 +51,7 @@ var SFX = {
   invade: function () { [0, 0.18, 0.36].forEach(function (d) { tone(440, 0.14, 'square', 0.06, 330, d); }); },
   cap: function () { [0, 5, 9, 12, 16].forEach(function (s, i) { tone(880 * Math.pow(2, s / 12), 0.08, 'sine', 0.07, null, i * 0.04); }); },
   drop: function () { tone(300, 0.12, 'sine', 0.02, 200); },
+  star: function () { tone(1500, 0.5, 'sine', 0.05, 520); tone(1900, 0.35, 'triangle', 0.025, 800, 0.08); },
   boss: function () { noise(0.5, 0.3, 400); tone(80, 0.5, 'sawtooth', 0.1, 40); },
   win: function () { [0, 4, 7, 12, 16, 19, 24].forEach(function (s, i) { tone(523 * Math.pow(2, s / 12), 0.2, 'triangle', 0.1, null, i * 0.09); }); },
   lose: function () { [0, -3, -7, -12].forEach(function (s, i) { tone(392 * Math.pow(2, s / 12), 0.25, 'triangle', 0.08, null, i * 0.16); }); },
@@ -68,7 +69,7 @@ function speak(text, ask) {
   try {
     speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text.replace(/\u0001/g, ''));
-    u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = sel.g === 4 ? 0.78 : 0.88;
+    u.lang = 'en-US'; if (voice) u.voice = voice; u.rate = (G.S ? G.S.g : sel.g) === 4 ? 0.78 : 0.88;
     var btn = $('#say'); btn.classList.add('talk');
     u.onstart = function () { sayStarted = true; };
     u.onend = u.onerror = function () { btn.classList.remove('talk'); };
@@ -77,7 +78,7 @@ function speak(text, ask) {
   } catch (e) { $('#noSnd').classList.add('show'); }
 }
 function peek() { // 소리가 안 날 때: 들려줄 말을 잠깐 글자로
-  var S = G.S; if (!S || !S.cur || S.over) return;
+  var S = G.S; if (!S || !S.cur || S.over || S.live) return; // 대결에서는 소리가 안 나도 뜻만 보고 풀어요(모두 같은 조건)
   if (S.cur.mode === 'copy' || S.cur.mode === 'qa') return; // 이미 글자로 보이는 문제
   var t = S.cur, s = t.kind === 'spell' ? (t.sentence ? t.full : t.word) : (t.mode === 'qa' ? t.q : t.full);
   toast(s, 2200);
@@ -190,22 +191,22 @@ function panel() {
 function slots(done) {
   var S = G.S, t = S.cur; if (!t) return;
   var h = '';
-  var hintIdx = S.mist >= 2 ? S.pend : -1, nowIdx = S.filled.indexOf(false);
+  var hintIdx = S.mist >= 2 ? S.pend : -1, nowIdx = S.filled.indexOf(false), ans = !!S.live && S.live.lock > 0; // ans: 대결에서 틀린 뒤 정답을 보는 동안
   if (t.kind === 'spell') {
     var k = 0;
     t.slots.forEach(function (s) {
       if (s.c === ' ') { h += '<span class="sl sp"></span>'; return; }
       if (s.pre) { h += '<span class="sl pre' + (s.given ? ' gv' : '') + '">' + esc(s.c) + '</span>'; return; }
       var i = k++, f = S.filled[i] || done;
-      var cls = f ? 'f' : (t.mode === 'copy' ? 'ghost' : (i === hintIdx ? 'hint' : ''));
+      var cls = f ? 'f' : ans ? 'ans' : (t.mode === 'copy' ? 'ghost' : (i === hintIdx ? 'hint' : ''));
       if (!f && i === nowIdx) cls += ' now';
-      h += '<span class="sl ' + cls + (done ? ' done' : '') + '">' + (f || t.mode === 'copy' || i === hintIdx ? esc(s.c) : '') + '</span>';
+      h += '<span class="sl ' + cls + (done ? ' done' : '') + '">' + (f || ans || t.mode === 'copy' || i === hintIdx ? esc(s.c) : '') + '</span>';
     });
   } else {
     t.seq.forEach(function (c, i) {
       var f = S.filled[i] || done;
-      var cls = 'chip ' + (f ? 'f' : (i === hintIdx ? 'hint' : '')) + (!f && i === nowIdx ? ' now' : '');
-      var txt = f || i === hintIdx ? c : '&nbsp;';
+      var cls = 'chip ' + (f ? 'f' : ans ? 'ans' : (i === hintIdx ? 'hint' : '')) + (!f && i === nowIdx ? ' now' : '');
+      var txt = f || ans || i === hintIdx ? c : '&nbsp;';
       h += '<span class="sl ' + cls + (done ? ' done' : '') + '">' + (done ? '' : txt) + '</span>';
     });
     if (done) h = '<span class="sl chip done" style="padding:0 12px">' + esc(t.full) + '</span>';
@@ -217,6 +218,7 @@ function flashPanel(cls) { var p = $('#panel'); p.classList.remove('ok', 'bad');
 function handleEvents() {
   var S = G.S, ev = S.ev.splice(0);
   ev.forEach(function (e) {
+    if (S.live && lvEvent(S, e)) return;
     switch (e.type) {
       case 'target':
         panel(); progUI(); fitWorld();
@@ -225,10 +227,10 @@ function handleEvents() {
         break;
       case 'shoot': SFX.shoot(); break;
       case 'good':
-        SFX.good(e.n + S.combo * 2); AR.burst(e.x, e.y, '#fff6a0', 14); AR.ring(e.x, e.y, '#fff', 30); AR.text(e.x, e.y - 20, '+1', '#fff6a0');
+        SFX.good(e.n + S.combo * 2); AR.burst(e.x, e.y, '#fff6a0', 14); AR.ring(e.x, e.y, '#fff', 30); AR.text(e.x, e.y - 20, '+' + (!S.live ? 1 : S.cur.kind === 'spell' ? SS.LV.letter : SS.LV.chip), '#fff6a0');
         slots(); coinsUI(); break;
       case 'wrong':
-        SFX.wrong(); AR.shake(10); flashPanel('bad'); AR.text(e.x, e.y - 34, '앗!', '#ff8080', true);
+        SFX.wrong(); AR.shake(10); flashPanel('bad'); AR.text(e.x, e.y - 34, S.live ? lvLost(S.live.pt) : '앗!', '#ff8080', true);
         slots(); break;
       case 'shieldPop': SFX.shield(); AR.burst(e.x, SS.SHIP_Y, '#8fdcff', 18); AR.ring(e.x, SS.SHIP_Y, '#8fdcff', 50); toast(e.why === 'wrong' ? '방패가 막았어요' : '방패가 깨졌어요', 900); break;
       case 'boom': AR.burst(e.x, SS.SHIP_Y, '#ff8a3c', 26, 260); AR.shake(14); AR.flash('#ff3030', 0.25); break;
@@ -236,10 +238,10 @@ function handleEvents() {
       case 'invade': SFX.invade(); AR.shake(16); AR.flash('#ff3030', 0.3); toast('침공! 다시 올라가요', 1100); slots(); break;
       case 'word':
         SFX.word(S.combo); slots(true); flashPanel('ok'); AR.burst(e.x, e.y, '#7fffb0', 30, 300); AR.ring(e.x, e.y, '#7fffb0', 70);
-        AR.text(SS.W / 2, SS.H * 0.54, e.perfect ? (S.combo >= 3 ? S.combo + '연속!' : '완성!') : '완성', e.perfect ? '#ffe14d' : '#fff', true);
+        AR.text(SS.W / 2, SS.H * 0.54, (e.perfect ? (S.combo >= 3 ? S.combo + '연속!' : '완성!') : '완성') + (S.live && e.bonus ? ' +' + e.bonus : ''), e.perfect ? '#ffe14d' : '#fff', true);
         if (e.rescue) setTimeout(function () { toast('하트 +1', 900); }, 300);
         if (e.phase === 'redo' && e.perfect) setTimeout(function () { toast('다시 맞혔어요! 멋져요', 1000); }, 200);
-        if (S.cur && S.cur.kind === 'spell' && !AUTO && !P.mute && sayOK && !noSnd) { try { speechSynthesis.cancel(); var uu = new SpeechSynthesisUtterance(S.cur.word); uu.lang = 'en-US'; if (voice) uu.voice = voice; uu.rate = 0.9; speechSynthesis.speak(uu); } catch (x) {} }
+        if (S.cur && S.cur.kind === 'spell' && !S.live && !AUTO && !P.mute && sayOK && !noSnd) { try { speechSynthesis.cancel(); var uu = new SpeechSynthesisUtterance(S.cur.word); uu.lang = 'en-US'; if (voice) uu.voice = voice; uu.rate = 0.9; speechSynthesis.speak(uu); } catch (x) {} }
         hearts(); progUI(); coinsUI(); break;
       case 'flee': AR.flee(e.x, e.y, e.ch, e.kind); break;
       case 'cap': SFX.cap(); AR.burst(e.x, SS.SHIP_Y - 10, '#fff', 16); toast(({ shield: '방패!', slow: '느려져라!', x2: '다음 낱말 코인 두 배!' })[e.cap], 1100); break;
@@ -306,7 +308,7 @@ function pt(e) { var r = cv.getBoundingClientRect(); return AR.toWorld(e.clientX
 cv.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
 cv.addEventListener('pointerdown', function (e) {
   ac(); var S = G.S; if (!S || S.over || G.paused || AUTO) return;
-  e.preventDefault(); S.kb = false;
+  e.preventDefault(); S.kb = false; if (S.live && lvTap(S, pt(e))) return;
   var p = pt(e), best = null, bd = 1e9;
   S.enemies.forEach(function (en) {
     if (!en.alive || en.res) return;
@@ -325,7 +327,7 @@ document.addEventListener('keydown', function (e) {
   if (G.screen !== 'game' || !G.S) return;
   var S = G.S;
   if (e.key === 'Escape') { pause(!G.paused); return; }
-  if (G.paused || S.over || AUTO) return;
+  if (G.paused || S.over || AUTO || (S.live && lvWet())) return;
   ac();
   // 키보드: ←→ 로 배를 옮겨 겨누고(↑↓ 로 같은 줄의 앞·뒤 벌레 고르기) 스페이스로 쏴요. 글자 키 자동 조준은 없어요.
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { S.kb = true; keys[e.key] = 1; S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); e.preventDefault(); }
@@ -335,7 +337,7 @@ document.addEventListener('keydown', function (e) {
 });
 document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 0; if (G.S) G.S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); } });
 function kbPick(S) { // 배 바로 위 기둥의 벌레(아래부터). ↑↓ 로 고른 줄.
-  var col = S.enemies.filter(function (en) { return en.alive && !en.res && Math.abs(en.x - S.ship.x) < en.w / 2 + 6 && !(S.form && S.form.enter > 0.15); })
+  var col = S.enemies.concat(S.live ? S.live.stars : []).filter(function (en) { return en.alive && !en.res && Math.abs(en.x - S.ship.x) < en.w / 2 + 6 && !(S.form && S.form.enter > 0.15); })
     .sort(function (a, b) { return b.y - a.y; });
   if (!col.length) { S.kbSel = null; G.kbRow = 0; return; }
   G.kbRow = Math.max(0, Math.min(col.length - 1, G.kbRow || 0));
@@ -343,7 +345,7 @@ function kbPick(S) { // 배 바로 위 기둥의 벌레(아래부터). ↑↓ �
 }
 function letGo() { keys = {}; drag = null; if (G.S) G.S.ship.dir = 0; } // 누르고 있던 글쇠를 놓은 것으로
 window.addEventListener('blur', letGo);
-function pause(on) { if (!G.S || G.S.over) return; G.paused = on; letGo(); $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
+function pause(on) { if (!G.S || G.S.over || G.S.live) return; G.paused = on; letGo(); $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
 
 $('#say').onclick = function () { ac(); if (G.S && G.S.cur) speak(G.S.cur.say, true); };
 $('#noSnd').onclick = function () { noSnd = true; peek(); };
@@ -381,13 +383,85 @@ $('#resCard').onclick = function (e) {
   if (a === 'next') startRound(S.r + 1); else if (a === 'again') startRound(S.r); else { G.S = null; $('#result').classList.remove('show'); renderRounds(); show('rounds'); }
 };
 
+/* ---------- 반 대결 ----------
+   반 모두가 같은 낱말을 같은 순서로 쏴요. 규칙과 점수는 core.js 의 LV 에 있고, 혼자 하는 진도(별·열린 판·익힌 낱말)는 바꾸지 않아요.
+   만남 '별똥별': 낱말이나 문장 두 개를 틀리지 않고 이어 완성하면 바로 앞 등수 친구의 하늘에 떨어져요 */
+var lvh = document.createElement('div'); lvh.id = 'lvh'; lvh.innerHTML = '<span class="lvsc"><b>0</b>점</span><span class="lvst">별똥별<i></i><i></i></span>'; $('#hud').appendChild(lvh);
+function lvHud(S) {
+  var L = S.live, b = lvh.querySelector('b'), d = L.sc - b.textContent, n = L.due ? 2 : S.combo % 2;
+  if (d) { b.textContent = L.sc; b.className = ''; void b.offsetWidth; b.className = d > 0 ? 'up' : 'dn'; }
+  lvh.querySelectorAll('i').forEach(function (e, i) { e.className = i < n ? 'on' : ''; });
+}
+function lvLost(n) { return n ? '-' + n : '앗!'; } // 0점일 때는 잃을 점수가 없어요
+function lvWet() { var h = document.getElementById('lvHost'); return !!(h && h.shadowRoot && h.shadowRoot.querySelector('.wet')); } // 물에 젖은 동안에는 글쇠로도 못 쏴요
+function lvStep(S, gap) { // 느린 기기도 같은 빠르기로 가게, 밀린 시간을 나눠서 걸어요
+  for (gap = Math.min(0.25, gap); gap > 0.001 && !S.over; gap -= 0.05) SS.step(S, Math.min(0.05, gap));
+  handleEvents(); var L = S.live;
+  if (L.due && !L.wait && S.t >= (L.again || 0)) { L.wait = S.t + 4; LIVE.hit('meteor', 'up', AR.SHIPS.indexOf(skin())); }
+  if (L.wait && S.t > L.wait) L.wait = 0;
+  if (!L.told && S.t > 5) { L.told = 1; if (!S.letters && !S.wrongs) toast('글자벌레를 철자 순서대로 눌러요', 2400); }
+}
+/* 판에서 일어난 일을 반에 알려요. true 를 돌려주면 혼자 하는 판의 반응은 건너뛰어요 */
+function lvEvent(S, e) {
+  var L = S.live, done = true;
+  switch (e.type) {
+    case 'good': LIVE.score(L.sc); done = false; break;
+    case 'word': if (e.perfect) { if (S.combo % 2 === 0) L.due = Math.min(2, (L.due || 0) + 1); LIVE.answer(true, L.sc); } else LIVE.score(L.sc); done = false; break;
+    case 'lose':
+      if (e.first) LIVE.answer(false, L.sc); else LIVE.score(L.sc);
+      if (e.why === 'bomb') { SFX.hurt(); AR.text(S.ship.x, SS.SHIP_Y - 46, lvLost(e.pt), '#ff8080', true); }
+      else { slots(); if (e.why === 'invade') AR.text(SS.W / 2, SS.DANGER - 24, lvLost(e.pt), '#ff8080', true); }
+      break;
+    case 'unlock': slots(); break;
+    case 'star': SFX.star(); break;
+    case 'starHit': SFX.cap(); LIVE.score(L.sc); AR.burst(e.x, e.y, '#ffe14d', 26, 300); AR.ring(e.x, e.y, '#fff', 60); AR.text(e.x, e.y - 24, '+' + SS.LV.star, '#ffe14d', true); break;
+    case 'starMiss': SFX.boss(); LIVE.score(L.sc); AR.shake(16); AR.burst(e.x, SS.SHIP_Y + 8, '#ffb340', 30, 320); AR.text(e.x, SS.SHIP_Y - 46, lvLost(e.pt), '#ff8080', true); break;
+    default: return false;
+  }
+  lvHud(S); return done;
+}
+/* 별똥별을 눌렀으면 그쪽을 쏴요. 글자벌레 바로 위를 눌렀을 때는 글자벌레가 먼저예요 */
+function lvTap(S, p) {
+  var m = S.live.stars.filter(function (m) { return Math.hypot(p.x - m.x, p.y - m.y) < 46; })[0]; if (!m) return false;
+  var near = Math.hypot(p.x - m.x, p.y - m.y) < 26, bug = S.enemies.some(function (en) { return en.alive && !en.res && Math.abs(p.x - en.x) < en.w / 2 + (near ? 0 : 22) && Math.abs(p.y - en.y) < en.h / 2 + (near ? 0 : 22); });
+  if (!bug) SS.aim(S, m.id); return !bug;
+}
+function lvNow() { return G.S && G.S.live && !G.S.over ? G.S : null; }
+function lvClear() { letGo(); G.paused = false; AR.clearFx(); ['#pauseBox', '#result', '#banner', '#toast'].forEach(function (s) { $(s).classList.remove('show'); }); try { speechSynthesis.cancel(); } catch (e) {} }
+window.LIVE_GAME = {
+  id: 'ss',
+  quit: function () { lvClear(); G.S = null; $('#game').classList.remove('lv'); renderTitle(); show('title'); },
+  prep: function (o) {
+    var g = o.g === 6 ? 6 : 4, u = Math.max(1, Math.min(12, o.u || 1)); lvClear(); G.S = null; G.ended = true; $('#game').classList.add('lv');
+    $('#hint').innerHTML = '<span class="ko">' + u + '단원 ' + esc(QG.unit(g, u).title) + '</span>'; $('#slots').innerHTML = ''; $('#panel').classList.remove('ok', 'bad');
+    show('game'); document.body.className = 'g' + g + ' s-game'; fitWorld();
+    G.S = SS.newRound({ g: g, u: u, seed: o.seed, live: true, sc: o.sc }); G.S.live.from = G.S.live.sc; G.paused = true; lvHud(G.S);
+  },
+  go: function (o) {
+    var S = lvNow(); if (!S) return; ac(); if (o.late) S.live.i = Math.max(0, Math.floor((o.secs - LIVE.left() / 1000) / 6)); // 늦게 온 학생은 지금쯤 하고 있을 낱말부터
+    G.paused = false; SS.begin(S); handleEvents();
+  },
+  end: function () {
+    var S = lvNow(), seen = {}; if (!S) return {}; S.over = true; letGo(); try { speechSynthesis.cancel(); } catch (e) {}
+    var c = Math.min(60, Math.round((S.live.sc - S.live.from) / 12)); if (c > 0) { P.coins += c; save(); }
+    return { sc: S.live.sc, review: S.live.miss.slice().reverse().filter(function (w) { return !seen[w[0]] && (seen[w[0]] = 1); }).slice(0, 4) };
+  },
+  hit: function (k, m) { if (k === 'meteor' && lvNow()) SS.star(G.S, m.by, m.v); },
+  did: function (k, m) {
+    var S = lvNow(); if (k !== 'meteor' || !S) return; S.live.wait = 0; if (m.no) { S.live.again = S.t + 2.5; return; } // 받을 친구가 없으면 조금 뒤에 다시
+    S.live.due = Math.max(0, S.live.due - 1); SFX.star(); AR.launch(S.ship.x, SS.SHIP_Y - 30, m.to); lvHud(S);
+  },
+  sfx: function (n) { var f = SFX[{ tap: 'click', count: 'click', go: 'cap', got: 'cap', throw: 'shoot', splash: 'hurt', up: 'good', tick: 'click', end: 'invade', win: 'win', fin: 'word', invite: 'cap' }[n]]; if (f) f(4); }
+};
+
 /* ---------- 고리 ---------- */
 function loop(now) {
-  var dt = Math.min(0.05, (now - (G.last || now)) / 1000); G.last = now; G.t += dt;
+  var gap = (now - (G.last || now)) / 1000, dt = Math.min(0.05, gap); G.last = now; G.t += dt;
   if (G.screen === 'game' && G.S) {
     var S = G.S;
     if (S.kb && !S.over) kbPick(S); else S.kbSel = null;
-    if (!G.paused && !S.over) { var n = FAST; for (var i = 0; i < n && !S.over; i++) SS.step(S, dt); handleEvents(); }
+    if (S.live && !G.paused && !S.over) lvStep(S, gap);
+    else if (!G.paused && !S.over) { var n = FAST; for (var i = 0; i < n && !S.over; i++) SS.step(S, dt); handleEvents(); }
     else if (S.over) handleEvents();
     AR.frame(cv, S, G.t, skin(), G.paused ? 0 : dt);
     if ((G.fc = (G.fc || 0) + 1) % 10 === 0) coinsUI();

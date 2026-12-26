@@ -216,6 +216,43 @@ function build(g, uN, r, seed) {
   return { def: d, targets: out };
 }
 
+/* ---------- 반 대결: 끝없이 이어지는 문제 ----------
+   씨앗이 같으면 몇 번째 문제든 반 모두에게 같아요. 처음 나온 낱말은 두세 문제 뒤에 한 번 더 나와요
+   (4학년은 보고 쓴 낱말을 안 보고, 6학년은 듣고 쓴 낱말을 문장 속에서). */
+var TURN = { 4: ['copy', 'copy', 'again', 'chips', 'again', 'copy', 'chips', 'again'], 6: ['new', 'chips', 'again', 'qa'] };
+function endless(g, uN, seed) {
+  var u = unit(g, uN), us = [u], list = [], used = {}, pairs = {};
+  sentPairs(u).forEach(function (p) { pairs[p.w.en] = p; });
+  var pool = { w: spellWords(u), s: shortSents(g, u).filter(function (s) { return chipsOf(s.en).length <= 7; }), q: g === 6 ? qaList(u).filter(function (q) { return chipsOf(q.a).length <= 8; }) : [] };
+  // 한 바퀴를 다 돌면 다시 섞어요. who 가 다르면 따로 세어요(처음 나온 낱말과 다시 나온 낱말)
+  function draw(name, who) {
+    var a = pool[name], k = used[who] = (used[who] || 0) + 1, lap = Math.floor((k - 1) / a.length);
+    return { it: shuffle(a, rng(seed + lap * 101 + name.charCodeAt(0)))[(k - 1) % a.length], lap: lap };
+  }
+  function seen(t, n) { return list.slice(-n).some(function (o) { return o.full === t.full; }); }
+  function make(i, turn) {
+    var R = rng(seed * 31 + i * 7919 + 7), d, t, mode;
+    if (turn === 'qa' && pool.q.length < 3) turn = 'chips';
+    if (turn === 'qa') { d = draw('q', 'q').it; t = mkQa(d, R, { dec: 3 }, u, us); }
+    else if (turn === 'chips') { d = draw('s', 's').it; t = mkChips(g, d, R, { dec: g === 4 ? 2 : 3 }, us); }
+    else {
+      d = draw('w', turn === 'again' ? 'again' : 'new');
+      if (g === 6 && turn === 'again' && pairs[d.it.en]) t = mkSent(d.it, pairs[d.it.en].s, R, { dec: 5 });
+      if (!t || seen(t, 3)) { mode = turn === 'copy' ? (d.lap ? 'blank' : 'copy') : 'listen'; t = mkSpell(g, d.it, R, { dec: g === 4 ? 5 : 4 }, mode); t.mode = mode; }
+    }
+    t.i = i; t.T = t.kind === 'spell' ? 8 + 2.2 * t.seq.length : 10 + 3 * t.seq.length; // 편대가 선까지 내려오는 시간(초)
+    return t;
+  }
+  return function (i) {
+    while (list.length <= i) {
+      var n = list.length, turn = TURN[g][n % TURN[g].length], t = make(n, turn);
+      for (var k = 0; k < 3 && t.kind === 'chips' && seen(t, 5); k++) t = make(n, turn); // 방금 나온 문장은 건너뛰어요
+      list.push(t);
+    }
+    return list[i];
+  };
+}
+
 /* 단원에서 익힐 수 있는 것(익힌 낱말·표현 n/N 의 N) */
 function keys(g, uN) {
   var u = unit(g, uN), k = {};
@@ -226,5 +263,5 @@ function keys(g, uN) {
 }
 function total(g, u) { return keys(g, u).length; }
 
-root.QG = { chipMakesOther: chipMakesOther, letterMakesOther: letterMakesOther, DEF: DEF, build: build, keys: keys, total: total, unit: unit, rng: rng, shuffle: shuffle, chipsOf: chipsOf, lettersOf: lettersOf, units: function (g) { return C['g' + g]; } };
+root.QG = { chipMakesOther: chipMakesOther, letterMakesOther: letterMakesOther, DEF: DEF, build: build, endless: endless, keys: keys, total: total, unit: unit, rng: rng, shuffle: shuffle, chipsOf: chipsOf, lettersOf: lettersOf, units: function (g) { return C['g' + g]; } };
 })(typeof window !== 'undefined' ? window : globalThis);

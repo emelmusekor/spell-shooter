@@ -111,7 +111,7 @@ function bug(c, e, g, t, glow, kind) {
     c.fillStyle = '#fff'; c.beginPath(); c.arc(x - 8, y - 15, 5, 0, 6.28); c.arc(x + 8, y - 15, 5, 0, 6.28); c.fill();
     c.fillStyle = '#1a1030'; c.beginPath(); c.arc(x - 8, y - 14.5, 2.4, 0, 6.28); c.arc(x + 8, y - 14.5, 2.4, 0, 6.28); c.fill();
   }
-  if (e.res) { c.strokeStyle = 'rgba(255,255,255,.9)'; c.setLineDash([5, 5]); c.lineWidth = 2; c.beginPath(); c.arc(x, y, kind === 'spell' ? 31 : e.w / 2 + 6, 0, 6.28); c.stroke(); c.setLineDash([]); }
+  if (e.res || e.q) { c.strokeStyle = 'rgba(255,255,255,.9)'; c.setLineDash([5, 5]); c.lineWidth = 2; c.beginPath(); c.arc(x, y, kind === 'spell' ? 31 : e.w / 2 + 6, 0, 6.28); c.stroke(); c.setLineDash([]); }
 }
 function shade(hex, f) {
   var n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
@@ -150,11 +150,13 @@ function burst(x, y, col, n, sp) { for (var i = 0; i < n; i++) { var a = Math.ra
 function text(x, y, s, col, big) { FX.push({ k: 't', x: x, y: y, s: s, c: col, l: 1.1, big: big }); }
 function ring(x, y, col, r) { FX.push({ k: 'r', x: x, y: y, c: col, l: 0.5, r: r || 60 }); }
 function flee(x, y, ch, kind) { FX.push({ k: 'f', x: x, y: y, vx: (x - W / 2) * 1.5 + (Math.random() - 0.5) * 200, vy: -220 - Math.random() * 150, ch: ch, l: 0.9, kind: kind }); }
+function launch(x, y, to) { FX.push({ k: 'm', x: x, y: y, vx: 0, vy: -(y + 120) / 0.95, l: 0.95, s: to }); } // 친구에게 날아가는 별똥별
 function doShake(v) { shake = Math.max(shake, v); }
 function doFlash(col, a) { flashC = col; flashA = a; }
 function stepFx(dt) {
   for (var i = FX.length - 1; i >= 0; i--) { var f = FX[i]; f.l -= dt; if (f.l <= 0) { FX.splice(i, 1); continue; }
     if (f.k === 'p' || f.k === 'f') { f.x += f.vx * dt; f.y += f.vy * dt; f.vy += (f.k === 'p' ? 300 : 500) * dt; }
+    if (f.k === 'm') f.y += f.vy * dt;
     if (f.k === 't') f.y -= 40 * dt; }
   shake *= Math.pow(0.02, dt); if (shake < 0.3) shake = 0; flashA = Math.max(0, flashA - dt * 2.2);
 }
@@ -167,6 +169,26 @@ function drawFx(c, g) {
     else if (f.k === 'f') { c.globalAlpha = a; c.save(); c.translate(f.x, f.y); c.rotate((0.9 - f.l) * 6); c.fillStyle = (g === 4 ? BUG4 : BUG6)[f.kind]; c.beginPath(); c.arc(0, 0, 16, 0, 6.28); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 16px Verdana'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(f.ch.slice(0, 4), 0, 1); c.restore(); }
   });
   c.globalAlpha = 1;
+}
+
+/* ---------- 별똥별(반 대결) ---------- */
+function meteor(c, x, y, vx, vy, t) {
+  c.save(); c.translate(x, y); c.save(); c.rotate(Math.atan2(-vy, -vx)); // 꼬리는 지나온 쪽으로
+  var g = c.createLinearGradient(0, 0, 100, 0); g.addColorStop(0, 'rgba(255,225,110,.8)'); g.addColorStop(1, 'rgba(255,225,110,0)'); c.fillStyle = g;
+  c.beginPath(); c.moveTo(0, -15); c.lineTo(66, -11); c.lineTo(40, -5); c.lineTo(100, 0); c.lineTo(40, 5); c.lineTo(72, 11); c.lineTo(0, 15); c.closePath(); c.fill(); c.restore();
+  c.rotate(Math.sin(t * 5) * 0.3); c.beginPath(); for (var i = 0; i < 10; i++) { var a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 12.5 : 23; c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath();
+  c.lineJoin = 'round'; c.lineWidth = 9; c.strokeStyle = '#8a4b00'; c.stroke(); c.lineWidth = 4; c.strokeStyle = '#ffd53d'; c.stroke(); c.fillStyle = '#ffd53d'; c.fill();
+  c.fillStyle = '#fff'; c.beginPath(); c.arc(-6, -1, 4.4, 0, 6.28); c.arc(6, -1, 4.4, 0, 6.28); c.fill(); c.fillStyle = '#3a2200'; c.beginPath(); c.arc(-5.4, 0, 2.3, 0, 6.28); c.arc(6.6, 0, 2.3, 0, 6.28); c.fill();
+  c.restore();
+}
+/* 이름표: sk 가 있으면 보낸 친구의 우주선도 함께 */
+function tag(c, x, y, name, sk) {
+  name = String(name); if (name.length > 9) name = name.slice(0, 8) + '…';
+  var fs = Math.max(16, 14 / view.sc), h = fs * 1.6, ic = sk ? fs * 1.35 : 0; c.font = 'bold ' + fs.toFixed(1) + 'px "Malgun Gothic", "Apple SD Gothic Neo", sans-serif';
+  var w = c.measureText(name).width + ic + fs * 0.9; x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, x));
+  rr(c, x - w / 2, y - h / 2, w, h, h / 2); c.fillStyle = '#fffdf4'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#2a1450'; c.stroke();
+  if (sk) ship(c, sk, x - w / 2 + fs * 0.45 + ic * 0.42, y - fs * 0.06, fs / 44, 0, 0);
+  c.fillStyle = '#2a1450'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(name, x - w / 2 + fs * 0.45 + ic, y + 1);
 }
 
 /* ---------- 대장 우주선 ---------- */
@@ -220,8 +242,13 @@ function frame(cv, S, t, skin, dt) {
   var showHelp = S.help > 0 || (S.mist >= 2);
   if (S.charge) { var cx0 = null; if (S.charge.boss) cx0 = { x: W / 2 + Math.sin(S.t * 0.7) * 120, y: 80 }; else S.enemies.forEach(function (e) { if (e.id === S.charge.id && e.alive) cx0 = e; });
     if (cx0) { var ca = 0.35 + 0.35 * Math.sin(t * 30); c.fillStyle = 'rgba(255,60,40,' + ca.toFixed(2) + ')'; c.beginPath(); c.arc(cx0.x, cx0.y + 24, 12 + (0.55 - S.charge.t) * 20, 0, 6.28); c.fill(); } }
-  S.enemies.forEach(function (e) { if (e.flash > 0) e.flash -= dt * 2.5; if (e.alive) bug(c, e, g, t, showHelp && !e.res && need != null && e.ch === need.toLowerCase() && S.help > 0, kind); });
-  if (S.kbSel != null) S.enemies.forEach(function (e) { if (e.id === S.kbSel && e.alive) { var rw = kind === 'spell' ? 32 : e.w / 2 + 8; c.strokeStyle = '#fff'; c.lineWidth = 3; var k = 10; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { var px = e.x + q[0] * rw, py = e.y + q[1] * (kind === 'spell' ? 32 : e.h / 2 + 8); c.beginPath(); c.moveTo(px, py - q[1] * k); c.lineTo(px, py); c.lineTo(px - q[0] * k, py); c.stroke(); }); } });
+  if (S.live) { // 별똥별은 오는 것도 가는 것도 글자벌레 뒤로 지나가요
+    FX.forEach(function (f) { if (f.k === 'm') { meteor(c, f.x, f.y, f.vx, f.vy, t); tag(c, f.x, f.y - 44, '→ ' + f.s); } });
+    S.live.stars.forEach(function (m) { meteor(c, m.x, m.y, m.vx, m.vy, t); tag(c, m.x, m.y + 42, m.by, SHIPS[m.v] || SHIPS[0]); });
+  }
+  var dim = S.live && S.live.lock > 0; // 대결에서 정답을 보는 동안에는 지금 쏠 벌레만 밝게
+  S.enemies.forEach(function (e) { if (e.flash > 0) e.flash -= dt * 2.5; if (e.alive) { var on = showHelp && !e.res && need != null && e.ch === need.toLowerCase() && S.help > 0; if (dim && !on) c.globalAlpha = 0.45; bug(c, e, g, t, on, kind); c.globalAlpha = 1; } });
+  if (S.kbSel != null) S.enemies.concat(S.live ? S.live.stars : []).forEach(function (e) { if (e.id === S.kbSel && e.alive) { var rw = kind === 'spell' ? 32 : e.w / 2 + 8; c.strokeStyle = '#fff'; c.lineWidth = 3; var k = 10; [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { var px = e.x + q[0] * rw, py = e.y + q[1] * (kind === 'spell' ? 32 : e.h / 2 + 8); c.beginPath(); c.moveTo(px, py - q[1] * k); c.lineTo(px, py); c.lineTo(px - q[0] * k, py); c.stroke(); }); } });
   if (S.hurry && S.form && Math.sin(t * 12) > 0) { c.fillStyle = 'rgba(255,60,60,.07)'; c.fillRect(0, 0, W, S.DANGER); }
   // 총알
   S.shots.forEach(function (s) {
@@ -250,7 +277,7 @@ function frame(cv, S, t, skin, dt) {
   var sh = S.ship, blink = S.inv > 0 && Math.sin(t * 30) > 0;
   if (!blink) ship(c, skin, sh.x, S.SHIP_Y, 1.15, sh.tilt, t);
   if (S.shield) { c.strokeStyle = 'rgba(120,220,255,' + (0.55 + 0.2 * Math.sin(t * 5)).toFixed(2) + ')'; c.lineWidth = 3; c.beginPath(); c.arc(sh.x, S.SHIP_Y, 40, 0, 6.28); c.stroke(); c.fillStyle = 'rgba(120,220,255,.08)'; c.fill(); }
-  if (sh.aim != null) { var te = null; S.enemies.forEach(function (e) { if (e.id === sh.aim && e.alive) te = e; }); if (te) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.setLineDash([4, 8]); c.lineWidth = 2; c.beginPath(); c.moveTo(sh.x, S.SHIP_Y - 34); c.lineTo(te.x, te.y + 26); c.stroke(); c.setLineDash([]); } }
+  if (sh.aim != null) { var te = null; S.enemies.concat(S.live ? S.live.stars : []).forEach(function (e) { if (e.id === sh.aim && e.alive) te = e; }); if (te) { c.strokeStyle = 'rgba(255,255,255,.35)'; c.setLineDash([4, 8]); c.lineWidth = 2; c.beginPath(); c.moveTo(sh.x, S.SHIP_Y - 34); c.lineTo(te.x, te.y + 26); c.stroke(); c.setLineDash([]); } }
   if (S.slow > 0) { c.fillStyle = 'rgba(89,217,142,.10)'; c.fillRect(0, 0, W, S.DANGER); }
   drawFx(c, g);
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -280,5 +307,5 @@ function titleBg(cv, g, skin, dt) {
   else if (!phone) ship(c, skin, cw * 0.38 + Math.sin(t * 0.8) * cw * 0.24, ch - 62, 1.3, Math.cos(t * 0.8) * 0.6, t);
 }
 
-root.AR = { SHIPS: SHIPS, frame: frame, toWorld: toWorld, ship: ship, titleBg: titleBg, burst: burst, text: text, ring: ring, flee: flee, shake: doShake, flash: doFlash, clearFx: function () { FX.length = 0; shake = 0; flashA = 0; }, view: function () { return view; } };
+root.AR = { SHIPS: SHIPS, frame: frame, toWorld: toWorld, ship: ship, titleBg: titleBg, burst: burst, text: text, ring: ring, flee: flee, launch: launch, shake: doShake, flash: doFlash, clearFx: function () { FX.length = 0; shake = 0; flashA = 0; }, view: function () { return view; } };
 })(window);
