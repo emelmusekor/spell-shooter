@@ -302,6 +302,8 @@ function endRound() {
 /* ---------- 조작 ---------- */
 var cv = $('#cv'), drag = null;
 function pt(e) { var r = cv.getBoundingClientRect(); return AR.toWorld(e.clientX - r.left, e.clientY - r.top); }
+// 휙 끌고 바로 다른 단추를 눌러도 그 누름이 사라지지 않게
+cv.addEventListener('touchstart', function (e) { e.preventDefault(); }, { passive: false });
 cv.addEventListener('pointerdown', function (e) {
   ac(); var S = G.S; if (!S || S.over || G.paused || AUTO) return;
   e.preventDefault(); S.kb = false;

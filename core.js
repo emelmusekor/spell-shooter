@@ -225,7 +225,7 @@ function step(S, dt) {
   // 폭탄
   if (F && F.enter <= 0) {
     S.idleT = (S.idleT || 0) + dt;
-    S.hurry = S.idleT > 7; // 오래 안 쏘면 폭탄이 쏟아져요
+    S.hurry = S.idleT > (S.cur && S.cur.kind !== 'spell' && !S.pend ? 10 : 7); // 오래 안 쏘면 폭탄이 쏟아져요(새 문장은 읽을 틈을 더 줘요)
     S.bombT -= dt * (S.hurry ? 2.6 : 1);
     if (S.bombT <= 0) {
       var alive = S.enemies.filter(function (e) { return e.alive; });
