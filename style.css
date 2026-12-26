@@ -12,8 +12,8 @@ body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150
 .tbar .stt{flex:1;text-align:center;font-weight:800;font-size:20px}
 .pill{background:var(--card);border:2px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 18px;font-weight:700;font-size:16px}
 .pill:hover{background:rgba(255,255,255,.22)}
-.pill.sm{padding:5px 12px;font-size:14px}
-.ib{width:40px;height:40px;border-radius:50%;background:var(--card);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+.pill.sm{padding:8px 14px;font-size:15px;min-height:40px;display:inline-flex;align-items:center}
+.ib{width:44px;height:44px;border-radius:50%;background:var(--card);display:inline-flex;align-items:center;justify-content:center;font-size:20px}
 .coinChip{display:inline-flex;align-items:center;gap:6px;background:rgba(0,0,0,.28);border-radius:999px;padding:5px 12px 5px 6px;font-weight:800}
 .coinChip.sm{padding:3px 10px 3px 4px;font-size:14px}
 .coin{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6b0,#ffc21a 55%,#c98400);box-shadow:inset 0 0 0 2px #a86b00;display:inline-block}
@@ -32,19 +32,19 @@ body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150
 .logo .l2{display:block;font-size:clamp(20px,3vw,30px);font-weight:900;margin-top:6px;letter-spacing:.2em;color:#fff}
 .gradeRow{position:relative;z-index:1;display:flex;gap:12px;margin:14px 0 10px}
 .gb{min-width:150px;padding:9px 18px;border-radius:16px;background:var(--card);border:3px solid transparent;text-align:center}
-.gb b{display:block;font-size:20px}.gb small{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.gb b{display:block;font-size:20px}.gb small{display:block;font-size:13px;margin-top:2px}
 .gb.on{border-color:var(--acc);background:rgba(255,255,255,.22);box-shadow:0 0 18px rgba(255,255,255,.2)}
 #unitGrid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;width:min(1060px,94vw)}
 .uc{position:relative;background:var(--card);border:2px solid rgba(255,255,255,.18);border-radius:16px;padding:9px 8px 8px;text-align:left;min-height:84px;display:flex;flex-direction:column;gap:2px;transition:transform .12s}
 .uc:hover{transform:translateY(-3px);border-color:var(--acc)}
 .uc .n{font-weight:900;font-size:22px;color:var(--acc)}
 .uc .t{font-size:13px;font-weight:700;line-height:1.25}
-.uc .s{font-size:12px;opacity:.85;margin-top:auto}
+.uc .s{font-size:13px;opacity:.95;margin-top:auto}
 .uc .md{position:absolute;right:8px;top:6px;font-size:20px}
 .uc.last{border-color:var(--acc2);box-shadow:0 0 0 2px var(--acc2) inset}
 .trow{position:relative;z-index:1;margin:12px 0 6px}
-.foot{position:absolute;right:12px;bottom:8px;z-index:1;display:flex;gap:14px;align-items:center;font-size:13px;opacity:.85}
-.foot a{color:#fff}
+.foot{position:absolute;right:12px;bottom:8px;z-index:1;display:flex;gap:10px;align-items:center;font-size:15px}
+.foot a{color:#fff;display:inline-flex;align-items:center;min-height:40px;padding:0 6px}
 
 /* 판 고르기 */
 #rounds{background:linear-gradient(180deg,var(--bg1),var(--bg2))}
@@ -68,7 +68,7 @@ body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150
 
 /* 게임 */
 #game{background:#000}
-#hud{display:flex;align-items:center;gap:12px;padding:6px 12px;background:rgba(0,0,0,.35);height:46px;flex:none;z-index:3}
+#hud{display:flex;align-items:center;gap:12px;padding:6px 12px;background:rgba(0,0,0,.35);height:52px;flex:none;z-index:3}
 #hearts{display:flex;gap:4px}
 .hrt{width:24px;height:22px;display:inline-block}
 #prog{flex:1;display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;overflow:hidden}
@@ -106,7 +106,7 @@ body.g6 #panel{background:linear-gradient(180deg,#10234f,#0b1838)}
 @keyframes okf{0%{box-shadow:inset 0 0 0 999px rgba(80,255,140,.35)}100%{box-shadow:none}}
 #panel.bad{animation:shake .35s}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
-.nosnd{display:none;flex:none;font-size:13px;padding:6px 10px;border-radius:10px;background:rgba(255,255,255,.15)}
+.nosnd{display:none;flex:none;font-size:15px;padding:8px 12px;min-height:44px;border-radius:10px;background:rgba(255,255,255,.15)}
 .nosnd.show{display:block}
 #arena{position:relative;flex:1;min-height:0;touch-action:none}
 #cv{position:absolute;inset:0;width:100%;height:100%;display:block}

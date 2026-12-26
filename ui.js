@@ -11,8 +11,8 @@ var G = { screen: 'title', S: null, paused: false, last: 0, t: 0, autoRes: [] };
 var P = (function () { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })();
 P.coins = P.coins || 0; P.own = P.own || ['s0']; P.ship = P.ship || 's0'; P.st = P.st || {}; P.m = P.m || {}; P.sel = P.sel || { g: 4, u: 1 }; P.seen = P.seen || {};
 if (P.mute == null) P.mute = false;
-if (qs.has('mute')) P.mute = true;
-function save() { if (AUTO) return; try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} }
+var MUTE0 = P.mute; if (qs.has('mute')) P.mute = true; // 주소로 끈 소리는 저장하지 않아요
+function save() { if (AUTO) return; try { localStorage.setItem(KEY, JSON.stringify(qs.has('mute') ? Object.assign({}, P, { mute: MUTE0 }) : P)); } catch (e) {} }
 var sel = P.sel;
 if (qs.get('g') === '4' || qs.get('g') === '6') sel.g = +qs.get('g');
 var urlU = +qs.get('u'); if (urlU >= 1 && urlU <= 12) sel.u = urlU;
@@ -58,12 +58,13 @@ var SFX = {
 };
 
 /* ---------- 영어 읽어 주기 ---------- */
-var voice = null, sayOK = !NOSOUND && 'speechSynthesis' in window, sayStarted = false, noSnd = NOSOUND;
+var voice = null, sayOK = !NOSOUND && !!window.speechSynthesis, sayStarted = false, noSnd = NOSOUND;
 function pickVoice() { try { var vs = speechSynthesis.getVoices(); voice = vs.filter(function (v) { return /en[-_]US/i.test(v.lang); })[0] || vs.filter(function (v) { return /^en/i.test(v.lang); })[0] || null; } catch (e) {} }
 if (sayOK) { pickVoice(); try { speechSynthesis.onvoiceschanged = pickVoice; } catch (e) {} }
-function speak(text) {
+/* ask: 학생이 소리 단추를 누른 때. 소리를 껐으면 저절로 읽지 않고 글자로 보여 줘요 */
+function speak(text, ask) {
   if (AUTO || !text) return;
-  if (!sayOK || noSnd) { peek(); return; }
+  if (!sayOK || noSnd || (P.mute && !ask)) { peek(); return; }
   try {
     speechSynthesis.cancel();
     var u = new SpeechSynthesisUtterance(text.replace(/\u0001/g, ''));
@@ -72,11 +73,12 @@ function speak(text) {
     u.onstart = function () { sayStarted = true; };
     u.onend = u.onerror = function () { btn.classList.remove('talk'); };
     speechSynthesis.speak(u);
-    clearTimeout(speak.t); speak.t = setTimeout(function () { btn.classList.remove('talk'); if (!sayStarted) { $('#noSnd').classList.add('show'); } }, 3000);
+    clearTimeout(speak.t); speak.t = setTimeout(function () { btn.classList.remove('talk'); if (!sayStarted && !document.hidden && !G.paused) { $('#noSnd').classList.add('show'); peek(); } }, 3000);
   } catch (e) { $('#noSnd').classList.add('show'); }
 }
 function peek() { // 소리가 안 날 때: 들려줄 말을 잠깐 글자로
-  var S = G.S; if (!S || !S.cur) return;
+  var S = G.S; if (!S || !S.cur || S.over) return;
+  if (S.cur.mode === 'copy' || S.cur.mode === 'qa') return; // 이미 글자로 보이는 문제
   var t = S.cur, s = t.kind === 'spell' ? (t.sentence ? t.full : t.word) : (t.mode === 'qa' ? t.q : t.full);
   toast(s, 2200);
 }
@@ -225,7 +227,7 @@ function handleEvents() {
         AR.text(400, 300, e.perfect ? (S.combo >= 3 ? S.combo + '연속!' : '완성!') : '완성', e.perfect ? '#ffe14d' : '#fff', true);
         if (e.rescue) setTimeout(function () { toast('하트 +1', 900); }, 300);
         if (e.phase === 'redo' && e.perfect) setTimeout(function () { toast('다시 맞혔어요! 멋져요', 1000); }, 200);
-        if (S.cur && S.cur.kind === 'spell' && !AUTO) { try { speechSynthesis.cancel(); var uu = new SpeechSynthesisUtterance(S.cur.word); uu.lang = 'en-US'; if (voice) uu.voice = voice; uu.rate = 0.9; if (sayOK && !noSnd) speechSynthesis.speak(uu); } catch (x) {} }
+        if (S.cur && S.cur.kind === 'spell' && !AUTO && !P.mute && sayOK && !noSnd) { try { speechSynthesis.cancel(); var uu = new SpeechSynthesisUtterance(S.cur.word); uu.lang = 'en-US'; if (voice) uu.voice = voice; uu.rate = 0.9; speechSynthesis.speak(uu); } catch (x) {} }
         hearts(); progUI(); coinsUI(); break;
       case 'flee': AR.flee(e.x, e.y, e.ch, e.kind); break;
       case 'cap': SFX.cap(); AR.burst(e.x, SS.SHIP_Y - 10, '#fff', 16); toast(({ shield: '방패!', slow: '느려져라!', x2: '다음 낱말 코인 두 배!' })[e.cap], 1100); break;
@@ -252,7 +254,7 @@ function endRound() {
   P.m[k] = ms; var newM = ms.length - before;
   P.coins += S.coins; save();
   try { if (window.CL) CL.round({ grade: g, unit: u, round: r, stars: S.stars, done: cleared(g, u), starSum: starSum(g, u), learned: mast(g, u), total: QG.total(g, u), redo: S.redoOk }); } catch (e) {}
-  document.title = 'END ' + (S.win ? 'win' : 'lose') + ' g' + g + 'u' + u + 'r' + r + ' st' + (S.stars || 0) + ' t' + Math.round(S.t) + ' lost' + S.lost + ' wr' + S.wrongs + ' inv' + S.invades + ' bomb' + S.bombHits + ' c' + S.coins;
+  if (AUTO) document.title = 'END ' + (S.win ? 'win' : 'lose') + ' g' + g + 'u' + u + 'r' + r + ' st' + (S.stars || 0) + ' t' + Math.round(S.t) + ' lost' + S.lost + ' wr' + S.wrongs + ' inv' + S.invades + ' bomb' + S.bombHits + ' c' + S.coins;
   if (AUTO) { G.autoRes.push({ r: r, win: S.win, t: S.t }); if (ALL && r < 6) { setTimeout(function () { startRound(r + 1); }, 60); return; }
     if (ALL) { document.title = 'ALLDONE g' + g + 'u' + u + ' wins=' + G.autoRes.filter(function (x) { return x.win; }).length + '/' + G.autoRes.length + ' time=' + Math.round(G.autoRes.reduce(function (a, x) { return a + x.t; }, 0)); return; } }
   var h = '';
@@ -282,11 +284,12 @@ cv.addEventListener('pointerdown', function (e) {
     if (d < 22 && d < bd) { bd = d; best = en; }
   });
   if (best) { SS.aim(S, best.id); return; }
-  if (p.y > SS.DANGER - 10) { drag = { id: e.pointerId }; SS.moveTo(S, p.x, false); try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
-  else SS.moveTo(S, p.x, true);
+  // 벌레가 없는 곳: 배만 움직여요(폭탄 피하기·상자 받기). 쏘기는 벌레를 누를 때만
+  drag = { id: e.pointerId }; SS.moveTo(S, p.x, false); try { cv.setPointerCapture(e.pointerId); } catch (x) {}
 });
-cv.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId && G.S) SS.moveTo(G.S, pt(e).x, false); });
-cv.addEventListener('pointerup', function (e) { if (drag && drag.id === e.pointerId) { drag = null; if (G.S && !G.S.over) SS.fire(G.S, null); } });
+cv.addEventListener('pointermove', function (e) { if (drag && drag.id === e.pointerId && G.S && !G.S.over && !G.paused) SS.moveTo(G.S, pt(e).x, false); });
+function endDrag(e) { if (drag && drag.id === e.pointerId) drag = null; }
+cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', endDrag);
 var keys = {};
 document.addEventListener('keydown', function (e) {
   if (G.screen !== 'game' || !G.S) return;
@@ -298,7 +301,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { S.kb = true; keys[e.key] = 1; S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); e.preventDefault(); }
   else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { S.kb = true; G.kbRow = (G.kbRow || 0) + (e.key === 'ArrowUp' ? 1 : -1); e.preventDefault(); }
   else if (e.key === ' ') { S.kb = true; kbPick(S); if (S.kbSel != null) SS.fire(S, S.kbSel); else SS.fire(S, null); e.preventDefault(); }
-  else if (e.key === 'Enter') { speak(S.cur && S.cur.say); }
+  else if (e.key === 'Enter') { speak(S.cur && S.cur.say, true); }
 });
 document.addEventListener('keyup', function (e) { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { keys[e.key] = 0; if (G.S) G.S.ship.dir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0); } });
 function kbPick(S) { // 배 바로 위 기둥의 벌레(아래부터). ↑↓ 로 고른 줄.
@@ -308,13 +311,22 @@ function kbPick(S) { // 배 바로 위 기둥의 벌레(아래부터). ↑↓ �
   G.kbRow = Math.max(0, Math.min(col.length - 1, G.kbRow || 0));
   S.kbSel = col[G.kbRow].id;
 }
-function pause(on) { if (!G.S || G.S.over) return; G.paused = on; $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
+function letGo() { keys = {}; drag = null; if (G.S) G.S.ship.dir = 0; } // 누르고 있던 글쇠를 놓은 것으로
+window.addEventListener('blur', letGo);
+function pause(on) { if (!G.S || G.S.over) return; G.paused = on; letGo(); $('#pauseBox').classList.toggle('show', on); if (on) { try { speechSynthesis.cancel(); } catch (e) {} } }
 
-$('#say').onclick = function () { ac(); if (G.S && G.S.cur) speak(G.S.cur.say); };
+$('#say').onclick = function () { ac(); if (G.S && G.S.cur) speak(G.S.cur.say, true); };
 $('#noSnd').onclick = function () { noSnd = true; peek(); };
 $('#bPause').onclick = function () { pause(true); };
-$('#pResume').onclick = function () { pause(false); };
-$('#pQuit').onclick = function () { G.paused = false; $('#pauseBox').classList.remove('show'); G.S = null; renderRounds(); show('rounds'); };
+$('#pResume').onclick = function () { pause(false); if (G.S && G.S.cur && !G.S.over && G.S.pause <= 0) speak(G.S.cur.say); };
+function leave() { G.paused = false; $('#pauseBox').classList.remove('show'); $('#result').classList.remove('show'); G.S = null; renderRounds(); show('rounds'); }
+$('#pQuit').onclick = leave;
+/* 태블릿 '뒤로': 판에서는 멈춤, 그 밖에는 한 단계 앞 화면 */
+function goBack() {
+  if (G.screen === 'game') { if (G.S && !G.S.over && !G.paused) pause(true); else leave(); return true; }
+  if (G.screen === 'rounds' || G.screen === 'hangar') { renderTitle(); show('title'); return true; }
+  return false;
+}
 $('#pSound').onclick = $('#bSound').onclick = function () { P.mute = !P.mute; save(); soundIcon(); if (!P.mute) { ac(); SFX.click(); } };
 document.querySelector('#title .gradeRow').onclick = function (e) { var b = e.target.closest('[data-g]'); if (!b) return; ac(); SFX.click(); sel.g = +b.dataset.g; save(); renderTitle(); };
 $('#unitGrid').onclick = function (e) { var b = e.target.closest('[data-u]'); if (!b) return; ac(); SFX.click(); openUnit(+b.dataset.u); };
@@ -355,7 +367,7 @@ document.addEventListener('visibilitychange', function () { if (document.hidden 
 
 /* ---------- 시작 ---------- */
 renderTitle();
-try { if (window.CL) { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !qs.get('g')) { sel.g = i.grade; save(); if (G.screen === 'title') renderTitle(); } }); } } catch (e) {}
+try { if (window.CL) { CL.mount($('#clHost')); CL.ready(function (i) { if (i.grade && !qs.get('g')) { sel.g = i.grade; save(); if (G.screen === 'title') renderTitle(); } }); CL.back(goBack); } } catch (e) {}
 if (AUTO) { startRound(Math.max(1, Math.min(6, +qs.get('round') || 1))); }
 else if (qs.get('round')) { startRound(Math.max(1, Math.min(6, +qs.get('round')))); }
 else if (urlU) openUnit(urlU);
