@@ -2,7 +2,7 @@
 (function (root) {
 'use strict';
 var QG = root.QG;
-var W = 800, H = 560, SHIP_Y = 508, DANGER = 446, START_Y = 74, BOSS_START = 150;
+var W = 800, H = 560, SHIP_Y = 508, DANGER = 446, START_Y = 74, BOSS_START = 150, KV = 1; // KV: 하늘이 길어진 만큼 떨어지고 나는 빠르기
 
 function newRound(o) {
   var b = QG.build(o.g, o.u, o.r, o.seed), d = b.def;
@@ -24,27 +24,46 @@ function emit(S, type, o) { o = o || {}; o.type = type; S.ev.push(o); }
 /* ---------- 편대 ---------- */
 function formLayout(S, items) {
   var spell = S.cur.kind === 'spell', n = items.length, cols, cw, rh = 64;
-  if (spell) { cols = n <= 8 ? n : Math.ceil(n / 2); if (cols > 8) cols = 8; cw = Math.min(78, 640 / cols); }
+  if (spell) { var mc = Math.min(8, Math.floor((W - 40) / 70)); cols = n <= mc ? n : Math.ceil(n / 2); if (cols > mc) cols = mc; cw = Math.min(78, (W < 700 ? W - 40 : 640) / cols); }
   else {
     var mx = 0; items.forEach(function (t) { mx = Math.max(mx, t.length); });
     cols = n <= 4 ? n : (n <= 8 ? Math.ceil(n / 2) : Math.ceil(n / 3)); if (cols > 5) cols = 5;
-    cw = Math.min(170, Math.max(96, mx * 15 + 40)); if (cols * cw > 720) cw = 720 / cols; rh = 58;
+    cw = Math.min(170, Math.max(96, mx * 15 + 40)); if (W < 700) cols = Math.min(cols, Math.max(2, Math.floor((W - 20) / cw)));
+    if (W > 850 && n > 4) cols = Math.min(7, Math.ceil(n / 2)); // 낮은 화면은 두 줄까지만
+    var room = W < 700 ? W - 20 : W > 850 ? W - 60 : 720; if (cols * cw > room) cw = room / cols; rh = 58;
   }
   return { cols: cols, rows: Math.ceil(n / cols), cw: cw, rh: rh };
+}
+function seat(L, i, n) { var row = Math.floor(i / L.cols), inRow = Math.min(L.cols, n - row * L.cols); return { row: row, col: i % L.cols + (L.cols - inRow) / 2 }; }
+function chipW(L, ch) { return Math.min(L.cw - 10, Math.max(70, ch.length * 15 + 34)); }
+/* 세로 화면은 좁고 긴 하늘을 써서 글자벌레가 작아지지 않아요. 하는 중에 화면을 돌려도 내려온 만큼 그대로 이어져요 */
+function setWorld(w, h, S) {
+  if (w === W && h === H) return;
+  var kx = w / W, ky = h / H;
+  W = w; H = h; KV = h / 560; SHIP_Y = h - 52; DANGER = h - 114; START_Y = h < 500 ? 50 : 74; BOSS_START = h < 500 ? 128 : 150;
+  root.SS.W = W; root.SS.H = H; root.SS.SHIP_Y = SHIP_Y; root.SS.DANGER = DANGER;
+  if (!S) return;
+  S.SHIP_Y = SHIP_Y; S.DANGER = DANGER;
+  S.ship.x *= kx; S.ship.goal *= kx;
+  S.shots.concat(S.bombs, S.caps).forEach(function (o) { o.x *= kx; o.y *= ky; if (o.vy) o.vy *= ky; if (o.vx) o.vx *= kx; });
+  var F = S.form; if (!F) return;
+  var gone = (F.y - F.top) / F.span, L = formLayout(S, S.enemies.map(function (e) { return e.ch; }));
+  S.enemies.forEach(function (e, i) { var q = seat(L, i, S.enemies.length); e.row = q.row; e.col = q.col; if (S.cur.kind !== 'spell') e.w = chipW(L, e.ch); });
+  F.L = L; F.top = S.boss ? BOSS_START : START_Y; F.span = DANGER - (F.top + (L.rows - 1) * L.rh + 24); F.vy = F.span / S.def.T; F.y = F.top + gone * F.span;
+  placeEnemies(S, 0);
 }
 function spawnForm(S) {
   var t = S.cur, items = t.kind === 'spell' ? t.seq.concat(t.dec) : t.seq.concat(t.dec);
   items = QG.shuffle(items, S.R);
   var L = formLayout(S, items);
   S.enemies = items.map(function (ch, i) {
-    var row = Math.floor(i / L.cols), inRow = Math.min(L.cols, items.length - row * L.cols), col = i % L.cols;
-    var w = t.kind === 'spell' ? 50 : Math.min(L.cw - 10, Math.max(70, ch.length * 15 + 34));
+    var q = seat(L, i, items.length), w = t.kind === 'spell' ? 50 : chipW(L, ch);
     // 낱말 조각은 모두 소문자로 보여요(I·고유명사 대문자가 첫 낱말을 알려 주지 않게). 칸에 들어가면 원래 표기로.
-    return { id: S.nid++, ch: t.kind === 'spell' ? ch : ch.toLowerCase(), col: col + (L.cols - inRow) / 2, row: row, x: W / 2, y: -100, w: w, h: t.kind === 'spell' ? 46 : 40, alive: true, flash: 0, ph: S.R() * 6.28, kind: i % 4 };
+    return { id: S.nid++, ch: t.kind === 'spell' ? ch : ch.toLowerCase(), col: q.col, row: q.row, x: W / 2, y: -100, w: w, h: t.kind === 'spell' ? 46 : 40, alive: true, flash: 0, ph: S.R() * 6.28, kind: i % 4 };
   });
   var top = S.boss ? BOSS_START : START_Y;
   var span = DANGER - (top + (L.rows - 1) * L.rh + 24);
-  S.form = { L: L, y: top, top: top, vy: span / S.def.T, enter: 1, sway: 0, swPh: S.R() * 6.28 };
+  S.form = { L: L, y: top, top: top, span: span, vy: span / S.def.T, enter: 1, sway: 0, swPh: S.R() * 6.28 };
   placeEnemies(S, 0);
 }
 function placeEnemies(S, dt) {
@@ -92,7 +111,7 @@ function hit(S, e, idx) {
     emit(S, 'good', { x: e.x, y: e.y, ch: e.ch, n: S.prog, idx: idx, combo: S.combo });
     if (S.prog >= S.cur.seq.length) completeTarget(S, e);
   } else {
-    e.flash = 1; S.mist++; S.wrongs++;
+    e.flash = 1; S.mist++; S.wrongs++; (S.again = S.again || []).push(S.cur.key);
     emit(S, 'wrong', { x: e.x, y: e.y, ch: e.ch, need: needNow(S) });
     S.help = 1.8;
     if (S.shield) { S.shield = false; S.combo = 0; emit(S, 'shieldPop', { x: S.ship.x, why: 'wrong' }); } // 낱말마다 한 번은 방패가 막아 줘요
@@ -117,7 +136,7 @@ function completeTarget(S, e) {
   }
   if (perfect && S.done % 2 === 1 && S.queue.length) { // 보급 상자: 잡으러 갈지 고르기
     var types = ['shield', 'slow', 'x2'];
-    S.caps.push({ x: e.x, y: e.y, type: types[S.capN++ % 3], vy: 120 });
+    S.caps.push({ x: e.x, y: e.y, type: types[S.capN++ % 3], vy: 120 * KV });
   }
   S.enemies.forEach(function (x) { if (x.alive) { x.alive = false; emit(S, 'flee', { x: x.x, y: x.y, ch: x.ch, kind: x.kind }); } });
   S.form = null; S.bombs = []; S.pause = 0.9;
@@ -222,7 +241,7 @@ function step(S, dt) {
       if (!src) S.charge = null;
       else if (S.charge.t <= 0) {
         S.charge = null;
-        var vy = S.g === 6 ? 215 : 200, tt = (SHIP_Y - src.y) / vy;
+        var vy = (S.g === 6 ? 215 : 200) * KV, tt = (SHIP_Y - src.y) / vy;
         var vx = Math.max(-120, Math.min(120, (sh.x - src.x) / tt * 0.85));
         S.bombs.push({ x: src.x, y: src.y + 18, vx: vx, vy: vy });
         emit(S, 'drop', { x: src.x, y: src.y });
@@ -250,7 +269,7 @@ function stepShots(S, dt) {
     if (s.target != null) {
       var e = enemyById(S, s.target);
       if (!e || S.pause > 0) { S.shots.splice(i, 1); continue; }
-      var dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy), v = 1150 * dt;
+      var dx = e.x - s.x, dy = e.y - s.y, d = Math.hypot(dx, dy), v = 1150 * KV * dt;
       if (d <= v + 14) { S.shots.splice(i, 1); hit(S, e, s.idx); if (S.over) return; continue; }
       s.x += dx / d * v; s.y += dy / d * v;
     } else {
@@ -316,5 +335,5 @@ function simulate(o) {
   return S;
 }
 
-root.SS = { W: W, H: H, SHIP_Y: SHIP_Y, DANGER: DANGER, newRound: newRound, step: step, aim: aim, aimLetter: aimLetter, moveTo: moveTo, fire: fire, needNow: needNow, matches: matches, simulate: simulate };
+root.SS = { W: W, H: H, SHIP_Y: SHIP_Y, DANGER: DANGER, setWorld: setWorld, newRound: newRound, step: step, aim: aim, aimLetter: aimLetter, moveTo: moveTo, fire: fire, needNow: needNow, matches: matches, simulate: simulate };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,7 +1,7 @@
 /* 스펠링 슈터 — 그리기 (배경·글자벌레·배·효과). 연출 난수는 Math.random 만 써요. */
 (function (root) {
 'use strict';
-var W = 800, H = 560;
+var W = 800, H = 560; // 세로 화면에서는 frame 이 SS 의 크기로 바꿔요
 var SHIPS = [
   { id: 's0', name: '샛별호', cost: 0, body: '#f4f6ff', trim: '#4d7cff', glow: '#9fd0ff', fin: 1 },
   { id: 's1', name: '번개호', cost: 80, body: '#ffe14d', trim: '#ff7a1a', glow: '#fff3a0', fin: 2 },
@@ -198,13 +198,14 @@ function frame(cv, S, t, skin, dt) {
   var c = cv.getContext('2d'), dpr = Math.min(2, window.devicePixelRatio || 1);
   var cw = cv.clientWidth, ch = cv.clientHeight;
   if (cv.width !== Math.round(cw * dpr) || cv.height !== Math.round(ch * dpr)) { cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr); }
+  W = root.SS.W; H = root.SS.H;
   var sc = Math.min(cw / W, ch / H), ox = (cw - W * sc) / 2, oy = ch - H * sc;
   view = { sc: sc, ox: ox, oy: oy, cw: cw, ch: ch };
   stepFx(dt);
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   var g = S.g;
   sky(c, cw, ch, g, t);
-  ground(c, cw, oy + 534 * sc, ch, g, t);
+  ground(c, cw, oy + (H - 26) * sc, ch, g, t);
   var sx = shake ? (Math.random() - 0.5) * shake : 0, sy = shake ? (Math.random() - 0.5) * shake : 0;
   c.setTransform(dpr * sc, 0, 0, dpr * sc, dpr * (ox + sx), dpr * (oy + sy));
   // 위험선
@@ -267,14 +268,16 @@ function titleBg(cv, g, skin, dt) {
   sky(c, cw, ch, g, t);
   ground(c, cw, ch - 34, ch, g, t);
   var word = g === 4 ? 'abcdefgh' : 'spelling';
-  for (var i = 0; i < word.length; i++) {
+  var phone = cw <= 560 || ch <= 480; // 휴대폰은 단원 목록·링크와 겹치지 않게 글자벌레를 빼고 배는 왼쪽 아래에
+  for (var i = 0; i < word.length && !phone; i++) {
     // 제목과 겹치지 않게 좌우 가장자리에만
     var side = i < 4 ? 0 : 1, k2 = i % 4;
     var x = side ? cw - 48 : 48, y = ch * 0.3 + k2 * ch * 0.13 + Math.sin(t * 2 + i) * 6;
-    if (cw < 1200) { y = ch * 0.8 - (k2 % 2) * 40; x = side ? cw - 32 - k2 * 50 : 32 + k2 * 50; }
+    if (cw < 1200) { y = ch * 0.84 - (k2 % 2) * 40; x = side ? cw - 32 - k2 * 50 : 32 + k2 * 50; }
     c.globalAlpha = 0.45; bug(c, { x: x, y: y, ch: word[i], kind: i % 4, ph: i, flash: 0 }, g, t, false, 'spell'); c.globalAlpha = 1;
   }
-  ship(c, skin, cw / 2 + Math.sin(t * 0.8) * cw * 0.3, ch - 62, 1.3, Math.cos(t * 0.8) * 0.6, t);
+  if (phone && ch > 480) ship(c, skin, 36, ch - 70 + Math.sin(t * 1.6) * 4, 0.9, 0, t);
+  else if (!phone) ship(c, skin, cw * 0.38 + Math.sin(t * 0.8) * cw * 0.24, ch - 62, 1.3, Math.cos(t * 0.8) * 0.6, t);
 }
 
 root.AR = { SHIPS: SHIPS, frame: frame, toWorld: toWorld, ship: ship, titleBg: titleBg, burst: burst, text: text, ring: ring, flee: flee, shake: doShake, flash: doFlash, clearFx: function () { FX.length = 0; shake = 0; flashA = 0; }, view: function () { return view; } };

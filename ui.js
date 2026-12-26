@@ -90,7 +90,10 @@ function show(id) {
   G.screen = id; document.body.className = 'g' + sel.g + ' s-' + id;
   if (id !== 'game') { try { speechSynthesis.cancel(); } catch (e) {} }
   coinsUI();
+  if (id === 'title') seeUnit(sel.u);
 }
+/* 목록이 길어 넘겨 볼 때, 고른 단원이 보이게 */
+function seeUnit(u) { var g = $('#unitGrid'), b = g.querySelector('[data-u="' + u + '"]'); if (!b || g.scrollHeight <= g.clientHeight + 4) return; g.scrollTop += b.getBoundingClientRect().top - g.getBoundingClientRect().top - (g.clientHeight - b.offsetHeight) / 2; }
 function coinsUI() { ['#tCoin', '#rCoin', '#hCoin', '#gCoin'].forEach(function (s) { $(s).textContent = P.coins + (G.S && s === '#gCoin' ? G.S.coins : 0); }); }
 function soundIcon() { $('#bSound').textContent = P.mute ? '🔇' : '🔊'; $('#pSound').textContent = P.mute ? '소리 켜기' : '소리 끄기'; }
 
@@ -137,10 +140,19 @@ function renderHangar() {
 }
 
 /* ---------- 한 판 ---------- */
+/* 하늘 크기: 가로 화면은 800x560, 눕힌 휴대폰은 낮고 넓게, 세로 화면은 폭을 줄이고 높이를 다 써요 */
+function fitWorld() {
+  var cw = cv.clientWidth, ch = cv.clientHeight; if (!cw || !ch) return;
+  if (cw >= ch) { if (ch < 330) SS.setWorld(Math.min(1000, Math.round(430 * cw / ch)), 430, G.S); else SS.setWorld(800, 560, G.S); return; }
+  var w = Math.max(460, Math.min(800, Math.round(cw / 0.82)));
+  SS.setWorld(w, Math.max(560, Math.min(1000, Math.round(w * ch / cw))), G.S);
+}
+window.addEventListener('resize', function () { if (G.screen === 'game') fitWorld(); });
 function startRound(r) {
   var g = sel.g, u = sel.u;
   var seed = +qs.get('seed') || (Date.now() % 100000) + r * 7;
   P.fails = P.fails || {}; var fk = uk(g, u) + '-' + r, bonusH = AUTO ? 0 : Math.min(2, P.fails[fk] >= 2 ? (P.fails[fk] >= 4 ? 2 : 1) : 0);
+  show('game'); fitWorld();
   G.S = SS.newRound({ g: g, u: u, r: r, seed: seed, bonusH: bonusH, bot: AUTO && AUTO !== '1' ? AUTO : (AUTO ? 'good' : null) });
   G.S.DANGER = SS.DANGER; G.S.SHIP_Y = SS.SHIP_Y;
   G.paused = false; G.ended = false; AR.clearFx();
@@ -207,7 +219,7 @@ function handleEvents() {
   ev.forEach(function (e) {
     switch (e.type) {
       case 'target':
-        panel(); progUI();
+        panel(); progUI(); fitWorld();
         var say = S.cur.say;
         setTimeout(function () { if (G.S === S && S.cur === e.t) speak(say); }, S.done === 0 && S.phase === 'main' ? 700 : 250);
         break;
@@ -224,7 +236,7 @@ function handleEvents() {
       case 'invade': SFX.invade(); AR.shake(16); AR.flash('#ff3030', 0.3); toast('침공! 다시 올라가요', 1100); slots(); break;
       case 'word':
         SFX.word(S.combo); slots(true); flashPanel('ok'); AR.burst(e.x, e.y, '#7fffb0', 30, 300); AR.ring(e.x, e.y, '#7fffb0', 70);
-        AR.text(400, 300, e.perfect ? (S.combo >= 3 ? S.combo + '연속!' : '완성!') : '완성', e.perfect ? '#ffe14d' : '#fff', true);
+        AR.text(SS.W / 2, SS.H * 0.54, e.perfect ? (S.combo >= 3 ? S.combo + '연속!' : '완성!') : '완성', e.perfect ? '#ffe14d' : '#fff', true);
         if (e.rescue) setTimeout(function () { toast('하트 +1', 900); }, 300);
         if (e.phase === 'redo' && e.perfect) setTimeout(function () { toast('다시 맞혔어요! 멋져요', 1000); }, 200);
         if (S.cur && S.cur.kind === 'spell' && !AUTO && !P.mute && sayOK && !noSnd) { try { speechSynthesis.cancel(); var uu = new SpeechSynthesisUtterance(S.cur.word); uu.lang = 'en-US'; if (voice) uu.voice = voice; uu.rate = 0.9; speechSynthesis.speak(uu); } catch (x) {} }
@@ -232,9 +244,9 @@ function handleEvents() {
       case 'flee': AR.flee(e.x, e.y, e.ch, e.kind); break;
       case 'cap': SFX.cap(); AR.burst(e.x, SS.SHIP_Y - 10, '#fff', 16); toast(({ shield: '방패!', slow: '느려져라!', x2: '다음 낱말 코인 두 배!' })[e.cap], 1100); break;
       case 'drop': SFX.drop(); break;
-      case 'bossHit': SFX.boss(); AR.shake(12); AR.burst(400 + Math.sin(S.t * 0.7) * 120, 62, '#ffcf3f', 30, 320); AR.text(400, 110, '-1', '#ffcf3f', true); break;
+      case 'bossHit': SFX.boss(); AR.shake(12); AR.burst(SS.W / 2 + Math.sin(S.t * 0.7) * 120, 62, '#ffcf3f', 30, 320); AR.text(SS.W / 2, 110, '-1', '#ffcf3f', true); break;
       case 'bossAngry': banner('대장선이 화났어요!', '', 1300); break;
-      case 'bossDown': SFX.win(); AR.shake(20); for (var i = 0; i < 4; i++) AR.burst(300 + i * 70, 60 + (i % 2) * 20, i % 2 ? '#ffcf3f' : '#ff7ad9', 30, 380); AR.flash('#fff', 0.5); banner('대장선 격추!', '', 1400); break;
+      case 'bossDown': SFX.win(); AR.shake(20); for (var i = 0; i < 4; i++) AR.burst(SS.W / 2 - 100 + i * 70, 60 + (i % 2) * 20, i % 2 ? '#ffcf3f' : '#ff7ad9', 30, 380); AR.flash('#fff', 0.5); banner('대장선 격추!', '', 1400); break;
       case 'redoStart': setTimeout(function () { if (G.S === S && !S.over) banner('한 번 더!', '틀렸던 ' + e.n + '개', 1600); }, 900); progUI(); break;
       case 'end': setTimeout(function () { if (G.S === S) endRound(); }, AUTO ? 30 : (S.win ? 900 : 1100)); if (S.win) SFX.win(); else SFX.lose(); break;
     }
@@ -242,6 +254,21 @@ function handleEvents() {
 }
 
 /* ---------- 결과 ---------- */
+/* 결과 화면 '다시 볼 말': 틀린 것을 최대 세 개, 누르면 읽어 줘요 */
+function revHtml(g, keys) {
+  var out = [], seen = {}, C = window.ENG_CONTENT['g' + g];
+  (keys || []).forEach(function (k) {
+    var p = k.slice(2), hit = null;
+    C.forEach(function (U) {
+      if (hit) return;
+      if (k[0] === 'w') U.words.forEach(function (w) { if (!hit && w.en.toLowerCase() === p.toLowerCase()) hit = [w.en, w.ko]; });
+      else if (k[0] === 's') U.sentences.forEach(function (s) { if (!hit && s.en === p) hit = [s.en, s.ko]; });
+      else U.qa.forEach(function (q) { if (!hit && q.q + '|' + q.a === p) hit = [q.a, q.ko[1]]; });
+    });
+    if (hit && !seen[hit[0]] && out.length < 3) { seen[hit[0]] = 1; out.push(hit); }
+  });
+  return out.length ? '<div class="rev"><b>다시 볼 말</b>' + out.map(function (w) { return '<button data-say="' + esc(w[0]) + '"><span>' + esc(w[0]) + '</span><small>' + esc(w[1]) + '</small></button>'; }).join('') + '</div>' : '';
+}
 function endRound() {
   var S = G.S; if (!S || G.ended) return; G.ended = true;
   var g = S.g, u = S.u, r = S.r, k = uk(g, u);
@@ -266,6 +293,7 @@ function endRound() {
   if (newM > 0) h += '<div class="new">새로 익힌 것 +' + newM + '</div>';
   if (S.redoOk) h += '<div class="new">틀렸던 것 ' + S.redoOk + '개를 다시 맞혔어요. 잘했어요!</div>';
   h += '<div class="rl"><i class="coin" style="width:18px;height:18px;vertical-align:-3px"></i> +' + S.coins + (S.best >= 3 ? ' · 최고 ' + S.best + '연속' : '') + '</div>';
+  h += revHtml(g, S.again);
   var next = r < 6 && S.win;
   h += '<div class="btns">' + (next ? '<button class="big" data-a="next">다음 판</button>' : '') + '<button class="' + (next ? 'pill' : 'big') + '" data-a="again">' + (S.win ? '다시 하기' : '다시 도전') + '</button><button class="pill" data-a="back">단원으로</button></div>';
   $('#resCard').innerHTML = h; $('#result').classList.add('show');
@@ -345,6 +373,7 @@ $('#shipGrid').onclick = function (e) {
   renderHangar();
 };
 $('#resCard').onclick = function (e) {
+  var w = e.target.closest('[data-say]'); if (w) { ac(); speak(w.dataset.say, true); return; }
   var b = e.target.closest('[data-a]'); if (!b) return; SFX.click();
   var S = G.S, a = b.dataset.a;
   if (a === 'next') startRound(S.r + 1); else if (a === 'again') startRound(S.r); else { G.S = null; $('#result').classList.remove('show'); renderRounds(); show('rounds'); }

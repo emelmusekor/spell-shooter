@@ -34,11 +34,11 @@ body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150
 .gb{min-width:150px;padding:9px 18px;border-radius:16px;background:var(--card);border:3px solid transparent;text-align:center}
 .gb b{display:block;font-size:20px}.gb small{display:block;font-size:13px;margin-top:2px}
 .gb.on{border-color:var(--acc);background:rgba(255,255,255,.22);box-shadow:0 0 18px rgba(255,255,255,.2)}
-#unitGrid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(6,1fr);gap:10px;width:min(1060px,94vw)}
+#unitGrid{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(1060px,94vw)}
 .uc{position:relative;background:var(--card);border:2px solid rgba(255,255,255,.18);border-radius:16px;padding:9px 8px 8px;text-align:left;min-height:84px;display:flex;flex-direction:column;gap:2px;transition:transform .12s}
 .uc:hover{transform:translateY(-3px);border-color:var(--acc)}
 .uc .n{font-weight:900;font-size:22px;color:var(--acc)}
-.uc .t{font-size:13px;font-weight:700;line-height:1.25}
+.uc .t{font-size:17px;font-weight:700;line-height:1.25}
 .uc .s{font-size:13px;opacity:.95;margin-top:auto}
 .uc .md{position:absolute;right:8px;top:6px;font-size:20px}
 .uc.last{border-color:var(--acc2);box-shadow:0 0 0 2px var(--acc2) inset}
@@ -143,7 +143,31 @@ body.g6 #panel{background:linear-gradient(180deg,#10234f,#0b1838)}
 
 /* 좁거나 낮은 화면 */
 @media (max-height:790px){#unitGrid .uc{min-height:72px}.logo .l1{font-size:clamp(30px,6vw,62px)}.gradeRow{margin:8px 0}}
-@media (max-width:900px){#unitGrid{grid-template-columns:repeat(4,1fr)}}
-@media (max-width:620px){#unitGrid{grid-template-columns:repeat(3,1fr);gap:7px}.uc{min-height:66px;padding:6px}.uc .t{font-size:12px}#rGrid,#shipGrid{grid-template-columns:repeat(2,1fr)}.gb{min-width:120px}
+@media (max-width:900px) and (min-height:481px){#unitGrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:620px){.uc .t{font-size:15px}#rGrid,#shipGrid{grid-template-columns:repeat(2,1fr)}.gb{min-width:120px}
  #panel{min-height:96px;padding:6px 8px;gap:8px}.sayb{width:50px;height:50px}.sl{min-width:30px;height:38px;font-size:22px}.sl.chip{min-width:52px;font-size:16px;height:34px}#hint{font-size:16px}#hint .sen,#hint .q{font-size:16px}#prog i{width:9px;height:9px}.foot{position:static;margin-top:8px}}
 @media (max-height:740px){#panel{min-height:100px;padding:6px 14px}.sl{height:42px;font-size:26px}}
+/* 단원 고르기 공통 규칙 — 휴대폰 세로: 제목·학년·아래 단추는 제자리, 단원 목록만 넘겨 보고 카드는 글자 줄 수만큼 늘어나요 */
+@media (max-width:560px) and (min-height:481px){
+ #title{overflow:hidden}
+ #title>*{flex:none}
+ #title #unitGrid{flex:1 1 0;min-height:0;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:max-content;align-content:start;gap:10px;margin:0;padding:8px 14px 30px;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(transparent,#000 8px,#000 calc(100% - 28px),transparent)}
+ #title .uc{height:auto;min-height:76px}
+ #title .foot{position:static;width:100%;margin:0;padding:2px 14px 8px;justify-content:center}
+}
+/* 휴대폰 가로: 화면 전체를 넘겨 봐요 */
+@media (max-height:480px){
+ #title{overflow-x:hidden;overflow-y:auto}
+ #title>*{flex:none}
+ #title #unitGrid{overflow:visible;grid-auto-rows:max-content;align-content:start}
+ #title .uc{height:auto}
+ #title .foot{position:static;margin:0;justify-content:center}
+}
+/* 결과: 다시 볼 말 */
+.rev{display:flex;flex-direction:column;gap:6px;width:100%;max-width:420px}.rev b{font-size:15px;text-align:left}
+.rev button{display:flex;flex-direction:column;gap:1px;width:100%;min-height:44px;padding:6px 14px;border-radius:12px;text-align:left;background:#ece8f6;color:#1b1240}
+.rev button span{font-size:17px;font-weight:800;line-height:1.25}.rev button small{font-size:14px;opacity:.85;line-height:1.25}
+@media (max-height:480px){.rev button:nth-of-type(n+3){display:none}}
+.card>*{flex:none}
+/* 판 고르기: 화면이 낮으면 넘겨 봐요 */
+@media (max-width:560px),(max-height:480px){#rounds{overflow-x:hidden;overflow-y:auto}#rounds>*{flex:none}}
