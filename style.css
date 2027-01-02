@@ -4,7 +4,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 #app{position:fixed;inset:0}
 .screen{position:absolute;inset:0;display:none;flex-direction:column}
 .screen.show{display:flex}
-body.g4{--bg1:#3b1d6e;--bg2:#c2457a;--acc:#ffcf3f;--acc2:#5fe0c8;--card:rgba(255,255,255,.13);--ink:#2a1450}
+body.g4{--bg1:#3b1d6e;--bg2:#a8386a;--acc:#ffcf3f;--acc2:#5fe0c8;--card:rgba(48,16,92,.46);--ink:#2a1450}
 body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150,200,255,.12);--ink:#06152f}
 
 /* 공통 */
@@ -61,7 +61,7 @@ body.g6{--bg1:#07112e;--bg2:#1d3a7a;--acc:#62e6ff;--acc2:#ff7ad9;--card:rgba(150
 .rc .rs i.on{color:#ffcf3f}
 .rc .ic{position:absolute;right:16px;top:50%;transform:translateY(-50%);font:900 34px Verdana,Tahoma,sans-serif;opacity:.22;letter-spacing:2px}
 .rc .rs i{font-style:normal;opacity:.25}.rc .rs i.on{opacity:1}
-.rc.lock{opacity:.45;cursor:default}
+.rc.lock{opacity:.8;cursor:default}
 .rc.boss{background:linear-gradient(135deg,rgba(255,80,80,.25),var(--card))}
 .rc.next{border-color:var(--acc);box-shadow:0 0 20px rgba(255,220,80,.35)}
 .rc canvas{position:absolute;right:10px;top:10px;width:64px;height:64px}
@@ -94,7 +94,7 @@ body.g6 #panel{background:linear-gradient(180deg,#10234f,#0b1838)}
 .sl.sp{min-width:14px;background:none;border:0}
 .sl.pre{background:rgba(255,255,255,.1);border-color:transparent;color:rgba(255,255,255,.85)}
 .sl.gv{color:#ffd9a0}
-.sl.ghost{color:rgba(255,255,255,.32)}
+.sl.ghost{color:rgba(255,255,255,.42)}
 .sl.now{border-color:var(--acc);box-shadow:0 0 0 3px rgba(255,220,80,.35)}
 .sl.hint{color:rgba(255,230,120,.75);animation:blink .6s ease-in-out infinite alternate}
 @keyframes blink{to{color:rgba(255,230,120,.25)}}
